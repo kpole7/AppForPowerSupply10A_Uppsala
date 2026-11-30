@@ -20,6 +20,8 @@
 // Function prototypes
 //=================================================================================================
 
+void initializeFailureMessageWidget();
+
 void initializeGraphicWidgets();
 
 void showFailureMessageWidget(initialization_failure_codes FailureCodeForGui);

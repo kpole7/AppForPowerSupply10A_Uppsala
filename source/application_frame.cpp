@@ -51,6 +51,8 @@ static Fl_Menu_Bar *MenuWidgetPtr = nullptr;
 /// This variable is used to locate the configuration file
 static std::string *ConfigurationFilePathPtr;
 
+static initialization_failure_codes InitializationErrorCode;
+
 //=================================================================================================
 // Local function prototypes
 //=================================================================================================
@@ -78,7 +80,7 @@ static initialization_failure_codes determineApplicationPath(char *Argv0);
 int main(int argc, char **argv) {
 	setupCriticalSignalHandler();
 
-	initialization_failure_codes InitializationErrorCode = mainInitializations(argc, argv);
+	InitializationErrorCode = mainInitializations(argc, argv);
 
 	// Main window of the application
 	Fl::scheme("gtk+");
@@ -115,6 +117,7 @@ int main(int argc, char **argv) {
 		initializeGraphicWidgets();
 	}
 	else {
+		initializeFailureMessageWidget();
 		showFailureMessageWidget(InitializationErrorCode);
 	}
 
@@ -205,7 +208,10 @@ static void onMainWindowCloseCallback(Fl_Widget *Widget, void *Data) {
 	if (atomic_load_explicit(&VerboseMode, std::memory_order_acquire)) {
 		std::cout << "Zamykanie aplikacji" << '\n';
 	}
-	peripheralThreadExit();
+
+	if (initialization_failure_codes::NO_FAILURE == InitializationErrorCode) {
+		peripheralThreadExit();
+	}
 	ApplicationWindow->hide(); // close the application
 }
 

@@ -116,7 +116,7 @@ class status_bar_group_on_error : public Fl_Group {
 
   private:
 	Fl_Box *FramePtr;
-	Fl_Box *ErrorMessagePtr;
+	Fl_Box *CommunicationErrorMessagePtr;
 
 	friend void refreshGui(void *Data);
 	friend void refreshGuiNormal();
@@ -171,7 +171,7 @@ static Fl_Box *FailureMessagePtr;
 static power_contactor_group *PowerContactorGroupPtr;
 static setpoint_adjustment_group *SetpointGroup1Ptr;
 static setpoint_adjustment_group *SetpointGroup2Ptr;
-static status_bar_group_on_error *StatusBarErrorPtr;
+static status_bar_group_on_error *StatusBarCommunicationErrorPtr;
 static status_bar_group_normal *StatusBarNormalPtr;
 
 static Fl_Box *ServiceInformationPtr;
@@ -558,16 +558,16 @@ status_bar_group_on_error::status_bar_group_on_error(int X, int Y, int W, int H)
 	FramePtr->color(FL_RED);
 
 	int FrameThickness = 5;
-	ErrorMessagePtr =
+	CommunicationErrorMessagePtr =
 	    new Fl_Box(X + FrameThickness, Y + FrameThickness, W - 2 * FrameThickness, H - 2 * FrameThickness);
-	ErrorMessagePtr->box(FL_FLAT_BOX);
-	ErrorMessagePtr->color(FL_YELLOW);
-	ErrorMessagePtr->labelcolor(FL_BLACK);
-	ErrorMessagePtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
-	ErrorMessagePtr->labelsize(16);
-	ErrorMessagePtr->labelfont(FL_HELVETICA_BOLD);
+	CommunicationErrorMessagePtr->box(FL_FLAT_BOX);
+	CommunicationErrorMessagePtr->color(FL_YELLOW);
+	CommunicationErrorMessagePtr->labelcolor(FL_BLACK);
+	CommunicationErrorMessagePtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+	CommunicationErrorMessagePtr->labelsize(16);
+	CommunicationErrorMessagePtr->labelfont(FL_HELVETICA_BOLD);
 
-	ErrorMessagePtr->label("Brak transmisji");
+	CommunicationErrorMessagePtr->label("Brak transmisji");
 	end();
 }
 
@@ -591,8 +591,16 @@ status_bar_group_normal::status_bar_group_normal(int X, int Y, int W, int H) : F
 
 //.............................................................................................
 
+void initializeFailureMessageWidget() {
+	FailureMessagePtr = new Fl_Box(0, MAIN_MENU_HEIGHT, MAIN_WINDOW_WIDTH, MAIN_WINDOW_HEIGHT - MAIN_MENU_HEIGHT, "");
+	FailureMessagePtr->box(FL_FLAT_BOX);
+	FailureMessagePtr->color(FL_YELLOW);
+	FailureMessagePtr->labelsize(20);
+	FailureMessagePtr->labelfont(FL_HELVETICA_BOLD);
+}
+
 void initializeGraphicWidgets() {
-	FailureMessagePtr = new Fl_Box(0, MAIN_MENU_HEIGHT, MAIN_WINDOW_WIDTH, MAIN_WINDOW_HEIGHT, "");
+	initializeFailureMessageWidget();
 	FailureMessagePtr->hide();
 
 	// the percentage ratio of the height of the first window to that of the second
@@ -613,9 +621,9 @@ void initializeGraphicWidgets() {
 	                                                  MAIN_WINDOW_WIDTH, SecondHeight, 2);
 	SetpointGroup2Ptr->setTitle("Prąd zadany w kwadrupolu dolnym");
 
-	StatusBarErrorPtr = new status_bar_group_on_error(0, MAIN_MENU_HEIGHT + FirstHeight + 2 * SecondHeight,
-	                                                  MAIN_WINDOW_WIDTH, STATUS_BAR_HEIGHT);
-	StatusBarErrorPtr->hide();
+	StatusBarCommunicationErrorPtr = new status_bar_group_on_error(0, MAIN_MENU_HEIGHT + FirstHeight + 2 * SecondHeight,
+	                                                               MAIN_WINDOW_WIDTH, STATUS_BAR_HEIGHT);
+	StatusBarCommunicationErrorPtr->hide();
 
 	StatusBarNormalPtr = new status_bar_group_normal(0, MAIN_MENU_HEIGHT + FirstHeight + 2 * SecondHeight,
 	                                                 MAIN_WINDOW_WIDTH, STATUS_BAR_HEIGHT);
@@ -623,20 +631,20 @@ void initializeGraphicWidgets() {
 }
 
 void showFailureMessageWidget(initialization_failure_codes FailureCodeForGui) {
-	static char Buffer[300];
-	if (static_cast<uint8_t>(FailureCodeForGui) >= INITIALIZATION_FAILURE_TEXTS_COUNT) {
-		FailureCodeForGui = initialization_failure_codes::ANOTHER_ERROR;
+	std::string ErrorMessage = "Błąd krytyczny\npodczas startu aplikacji\n\n(";
+	if (static_cast<size_t>(FailureCodeForGui) < INITIALIZATION_FAILURE_TEXTS_COUNT) {
+		ErrorMessage += InitializationFailureTextsPtr[static_cast<uint8_t>(FailureCodeForGui)];
+		ErrorMessage += ")\n\nZamknij aplikację\n";
 	}
-	snprintf(Buffer, sizeof(Buffer) - 1,
-	         "Błędy podczas startu aplikacji\n%s\n\nUruchom aplikację z parametrem -v w konsoli,\nżeby uzyskać "
-	         "dodatkowe informacje",
-	         InitializationFailureTextsPtr[static_cast<uint8_t>(FailureCodeForGui)]);
-	FailureMessagePtr->label(Buffer);
+	else {
+		ErrorMessage += "Nieznany błąd inicjalizacji";
+	}
+	FailureMessagePtr->copy_label(ErrorMessage.c_str());
 	FailureMessagePtr->show();
 	if (atomic_load_explicit(&VerboseMode, std::memory_order_acquire)) {
 		std::cout << "--------------------------------------GUI FAILURE MESSAGE--------------------------------------"
 		          << '\n';
-		std::cout << Buffer << '\n';
+		std::cout << ErrorMessage << '\n';
 		std::cout << "-----------------------------------------------------------------------------------------------"
 		          << '\n';
 	}
@@ -657,8 +665,8 @@ void refreshGuiNormal() {
 		SetpointGroup2Ptr->activate();
 	}
 
-	if (0 != StatusBarErrorPtr->visible()) {
-		StatusBarErrorPtr->hide();
+	if (0 != StatusBarCommunicationErrorPtr->visible()) {
+		StatusBarCommunicationErrorPtr->hide();
 	}
 	if (0 == StatusBarNormalPtr->visible()) {
 		StatusBarNormalPtr->show();
@@ -728,8 +736,8 @@ void refreshGuiOnCriticalError() {
 	if (0 != SetpointGroup2Ptr->visible()) {
 		SetpointGroup2Ptr->hide();
 	}
-	if (0 != StatusBarErrorPtr->visible()) {
-		StatusBarErrorPtr->hide();
+	if (0 != StatusBarCommunicationErrorPtr->visible()) {
+		StatusBarCommunicationErrorPtr->hide();
 	}
 	if (0 != StatusBarNormalPtr->visible()) {
 		StatusBarNormalPtr->hide();
@@ -740,14 +748,15 @@ void refreshGuiOnCriticalError() {
 
 	usart_low_level_error CurrentUsartError = atomic_load_explicit(&ReceivedUsartErrorCode, std::memory_order_acquire);
 
-	std::string ErrorMessage = "Błąd krytyczny\n";
+	std::string ErrorMessage = "Błąd krytyczny\n\n(";
 	if (static_cast<size_t>(CurrentUsartError) < USART_FAILURE_TEXTS_COUNT) {
 		ErrorMessage += UsartFailureTextsPtr[static_cast<size_t>(CurrentUsartError)];
+		ErrorMessage += ")\n\nZamknij aplikację\n";
 	}
 	else {
 		ErrorMessage += "Nieznany błąd USART";
 	}
-	FailureMessagePtr->label(ErrorMessage.c_str());
+	FailureMessagePtr->copy_label(ErrorMessage.c_str());
 	FailureMessagePtr->redraw();
 }
 
@@ -762,8 +771,8 @@ void refreshGuiOnCommunicationError() {
 		SetpointGroup2Ptr->deactivate();
 	}
 
-	if (0 == StatusBarErrorPtr->visible()) {
-		StatusBarErrorPtr->show();
+	if (0 == StatusBarCommunicationErrorPtr->visible()) {
+		StatusBarCommunicationErrorPtr->show();
 	}
 	if (0 != StatusBarNormalPtr->visible()) {
 		StatusBarNormalPtr->hide();
