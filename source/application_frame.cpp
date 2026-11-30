@@ -111,10 +111,6 @@ int main(int argc, char **argv) {
 	MenuWidgetPtr->setonly(&MenuItems[indexOfMenuItemStatusNormal]);
 	MenuWidgetPtr->textsize(12);
 
-	// TODO
-	// Error message widget initialization used in case of initialization failure
-	// initializeFailureMessageWidget();
-
 	if (initialization_failure_codes::NO_FAILURE == InitializationErrorCode) {
 		initializeGraphicWidgets();
 	}

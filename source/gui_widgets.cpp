@@ -146,7 +146,6 @@ static const char *UsartFailureTextsPtr[] = {
     "ReadFailed",          // port manipulation error
     "WriteFailed",         // port manipulation error
     "InternalError",       // internal error within the usart_master module
-    "CallError"            // internal error within this module
 };
 
 #define USART_FAILURE_TEXTS_COUNT (sizeof(UsartFailureTextsPtr) / sizeof(UsartFailureTextsPtr[0]))
@@ -797,7 +796,7 @@ void refreshGui(void *Data) {
 	ServiceInformationPtr->redraw();
 
 	// Critical errors check
-	if (atomic_load_explicit(&ReceivedUsartErrorCode, std::memory_order_acquire) != usart_low_level_error::NoError) {
+	if (atomic_load_explicit(&ReceivedUsartErrorCode, std::memory_order_acquire) != usart_low_level_error::NO_ERROR) {
 		refreshGuiOnCriticalError();
 		return;
 	}

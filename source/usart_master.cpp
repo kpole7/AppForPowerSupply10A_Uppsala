@@ -61,7 +61,7 @@ void low_level_usart::handleCriticalError(int Line) {
 		close(SerialPortHandler);
 		SerialPortHandler = -1;
 	}
-	UsartState = usart_low_level_state::Error;
+	UsartState = usart_low_level_state::ERROR;
 	delete NameOfPort;
 	NameOfPort = nullptr;
 	printf("USART Error %d in %s at line %d.\n", static_cast<int>(UsartErrorCode), __FILE__, Line);
@@ -70,8 +70,8 @@ void low_level_usart::handleCriticalError(int Line) {
 /// @brief Check for silence on the USART line
 /// @param IsSilencePtr Pointer to a boolean that will be set to true if the line is silent, false otherwise.
 void low_level_usart::checkSilence(bool *IsSilencePtr) {
-	assert(usart_low_level_error::NoError == UsartErrorCode);
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
+	assert(usart_low_level_state::OPEN == UsartState);
 	assert(-1 != SerialPortHandler);
 	fd_set SerialReadFds;
 	FD_ZERO(&SerialReadFds);
@@ -80,7 +80,7 @@ void low_level_usart::checkSilence(bool *IsSilencePtr) {
 	int SerialPortState = select(SerialPortHandler + 1, &SerialReadFds, nullptr, nullptr, &SerialTimeout);
 
 	if (SerialPortState == -1) {
-		UsartErrorCode = usart_low_level_error::SelectFailed;
+		UsartErrorCode = usart_low_level_error::SELECT_FAILED;
 		handleCriticalError(__LINE__);
 		return;
 	}
@@ -94,15 +94,15 @@ void low_level_usart::checkSilence(bool *IsSilencePtr) {
 }
 
 void low_level_usart::flushBuffer() {
-	assert(usart_low_level_error::NoError == UsartErrorCode);
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
+	assert(usart_low_level_state::OPEN == UsartState);
 	assert(-1 != SerialPortHandler);
 	char ReceivedBytes[500];
 	int NumberOfReceived = (int)read(SerialPortHandler, &ReceivedBytes[0], sizeof(ReceivedBytes));
 	assert(NumberOfReceived <= (int)sizeof(ReceivedBytes));
 
 	if (NumberOfReceived <= 0) {
-		UsartErrorCode = usart_low_level_error::ReadFailed;
+		UsartErrorCode = usart_low_level_error::READ_FAILED;
 		handleCriticalError(__LINE__);
 	}
 }
@@ -113,8 +113,8 @@ void low_level_usart::flushBuffer() {
 /// @param CommandTextPtr The command text to be sent over the USART line or nullptr if no new command is to be sent
 /// @param ResponseLimit The maximum number of bytes expected in the response
 void low_level_usart::doIdle(bool *IsSilencePtr, const char *CommandTextPtr, uint16_t ResponseLimit) {
-	assert(usart_low_level_error::NoError == UsartErrorCode);
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
+	assert(usart_low_level_state::OPEN == UsartState);
 	assert(-1 != SerialPortHandler);
 	assert(USART_BUFFER_SIZE - 1 > ResponseLimit);
 
@@ -122,7 +122,7 @@ void low_level_usart::doIdle(bool *IsSilencePtr, const char *CommandTextPtr, uin
 	ReceivedBytesLimit = ResponseLimit;
 
 	checkSilence(IsSilencePtr);
-	if (usart_low_level_error::NoError != UsartErrorCode) {
+	if (usart_low_level_error::NO_ERROR != UsartErrorCode) {
 		// in case of error
 		return;
 	}
@@ -149,12 +149,12 @@ void low_level_usart::doIdle(bool *IsSilencePtr, const char *CommandTextPtr, uin
 /// @details This function writes the specified data to the USART and sets up the waiting and response timeouts.
 /// @param Buffer The buffer containing the data to send
 void low_level_usart::doSending() {
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_state::OPEN == UsartState);
 
 	int BytesWritten = (int)write(SerialPortHandler, SendingBuffer, TotalCommandBytes);
 	if (BytesWritten != TotalCommandBytes) {
-		UsartErrorCode = usart_low_level_error::WriteFailed;
-		UsartState = usart_low_level_state::Error;
+		UsartErrorCode = usart_low_level_error::WRITE_FAILED;
+		UsartState = usart_low_level_state::ERROR;
 		return;
 	}
 
@@ -166,8 +166,8 @@ void low_level_usart::doSending() {
 /// @param IsTimeoutPtr Pointer to a boolean that will be set to true if a timeout occurs
 /// @param IsSilencePtr Pointer to a boolean that will be set to true if silence is detected on the line
 void low_level_usart::doWaitForResponse(bool *IsTimeoutPtr, bool *IsSilencePtr) {
-	assert(usart_low_level_error::NoError == UsartErrorCode);
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
+	assert(usart_low_level_state::OPEN == UsartState);
 	assert(-1 != SerialPortHandler);
 	assert(0 == TotalReceivedBytes);
 
@@ -176,7 +176,7 @@ void low_level_usart::doWaitForResponse(bool *IsTimeoutPtr, bool *IsSilencePtr) 
 	const auto TimeNow = std::chrono::high_resolution_clock::now();
 
 	checkSilence(IsSilencePtr);
-	if (usart_low_level_error::NoError != UsartErrorCode) {
+	if (usart_low_level_error::NO_ERROR != UsartErrorCode) {
 		return;
 	}
 	if (*IsSilencePtr) {
@@ -191,12 +191,12 @@ void low_level_usart::doWaitForResponse(bool *IsTimeoutPtr, bool *IsSilencePtr) 
 	}
 }
 
-/// @brief Receive the data from the USART interface assuming there is incoming data available
+/// @brief RECEIVE the data from the USART interface assuming there is incoming data available
 /// @param IsOverLimitsPtr Pointer to a boolean that will be set to true if the number of received bytes exceeds the
 /// limit
 void low_level_usart::doReceiveFirstData(bool *IsOverLimitsPtr) {
-	assert(usart_low_level_error::NoError == UsartErrorCode);
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
+	assert(usart_low_level_state::OPEN == UsartState);
 	assert(-1 != SerialPortHandler);
 	assert(0 == TotalReceivedBytes);
 
@@ -208,7 +208,7 @@ void low_level_usart::doReceiveFirstData(bool *IsOverLimitsPtr) {
 	                                                        // because the data collection period is short
 
 	if (NumberOfReceived <= 0) {
-		UsartErrorCode = usart_low_level_error::ReadFailed;
+		UsartErrorCode = usart_low_level_error::READ_FAILED;
 		handleCriticalError(__LINE__);
 		return;
 	}
@@ -238,8 +238,8 @@ void low_level_usart::doReceiveFirstData(bool *IsOverLimitsPtr) {
 
 /// @brief Constructor for the low_level_usart class
 low_level_usart::low_level_usart() {
-	UsartState = usart_low_level_state::Uninitialized;
-	UsartErrorCode = usart_low_level_error::NoError;
+	UsartState = usart_low_level_state::UNINITIALIZED;
+	UsartErrorCode = usart_low_level_error::NO_ERROR;
 	NameOfPort = nullptr;
 	SerialPortHandler = -1;
 	memset(SendingBuffer, 0, USART_BUFFER_SIZE);
@@ -269,8 +269,8 @@ low_level_usart::~low_level_usart() {
 /// @callgraph
 /// @callergraph
 usart_low_level_error low_level_usart::startModule(const std::string &Name) {
-	assert(usart_low_level_state::Uninitialized == UsartState);
-	assert(usart_low_level_error::NoError == UsartErrorCode);
+	assert(usart_low_level_state::UNINITIALIZED == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
 	assert(NameOfPort == nullptr);
 	assert(-1 == SerialPortHandler);
 
@@ -279,20 +279,20 @@ usart_low_level_error low_level_usart::startModule(const std::string &Name) {
 	static const char *PortNameCharPtr = NameOfPort->c_str();
 	int Result = access(PortNameCharPtr, F_OK);
 	if (0 != Result) {
-		UsartErrorCode = usart_low_level_error::UsartDeviceNotFound;
+		UsartErrorCode = usart_low_level_error::USART_DEVICE_NOT_FOUND;
 		printf("USART Error %d in %s at line %d.\n", static_cast<int>(UsartErrorCode), __FILE__, __LINE__);
-		UsartState = usart_low_level_state::Error;
+		UsartState = usart_low_level_state::ERROR;
 		return UsartErrorCode;
 	}
 
 	SerialPortHandler = configureSerialPort(PortNameCharPtr);
 	if (-1 == SerialPortHandler) {
-		UsartErrorCode = usart_low_level_error::OpenFailed;
+		UsartErrorCode = usart_low_level_error::OPEN_FAILED;
 		printf("USART Error %d in %s at line %d.\n", static_cast<int>(UsartErrorCode), __FILE__, __LINE__);
-		UsartState = usart_low_level_state::Error;
+		UsartState = usart_low_level_state::ERROR;
 		return UsartErrorCode;
 	}
-	UsartState = usart_low_level_state::Open;
+	UsartState = usart_low_level_state::OPEN;
 	return UsartErrorCode;
 }
 
@@ -320,7 +320,7 @@ const char *low_level_usart::getSendingBuffer() const { return SendingBuffer; }
 
 const char *low_level_usart::getReceivingBuffer() const { return ReceivingBuffer; }
 
-/// @brief Handle the IdleAndSend state of the Low-level USART FSM.
+/// @brief Handle the IDLE_AND_SEND state of the Low-level USART FSM.
 /// @param IsSilencePtr Pointer to a boolean that will be set to true if silence is detected on the line
 /// @param CommandString Reference to the command text to be sent or an empty string if no command is to be sent
 /// @param ResponseLimit The maximum number of response bytes expected if a command is to be sent; should be 0 if no
@@ -330,7 +330,7 @@ usart_low_level_error low_level_usart::handleIdleAndSendState(bool *IsSilencePtr
                                                               uint16_t ResponseLimit) {
 	bool IsSilence = false;
 	doIdle(&IsSilence, CommandString.c_str(), ResponseLimit);
-	if (usart_low_level_error::NoError != UsartErrorCode) {
+	if (usart_low_level_error::NO_ERROR != UsartErrorCode) {
 		return UsartErrorCode;
 	}
 	*IsSilencePtr = IsSilence;
@@ -348,7 +348,7 @@ usart_low_level_error low_level_usart::handleIdleAndSendState(bool *IsSilencePtr
 	return UsartErrorCode;
 }
 
-/// @brief Handle the WaitForResponse state of the Low-level USART FSM.
+/// @brief Handle the WAIT_FOR_RESPONSE state of the Low-level USART FSM.
 /// @param IsTimeoutExceededPtr Pointer to a boolean that will be set to true if the response timeout is exceeded (no
 /// response received within the expected time)
 /// @param IsSilencePtr Pointer to a boolean that will be set to true if silence is detected on the line
@@ -360,7 +360,7 @@ usart_low_level_error low_level_usart::handleWaitForResponseState(bool *IsTimeou
 	*IsSilencePtr = false;
 	*IsOverLimitsPtr = false;
 	doWaitForResponse(IsTimeoutExceededPtr, IsSilencePtr);
-	if (usart_low_level_error::NoError != UsartErrorCode) {
+	if (usart_low_level_error::NO_ERROR != UsartErrorCode) {
 		return UsartErrorCode;
 	}
 	if ((*IsTimeoutExceededPtr) || (*IsSilencePtr)) {
@@ -371,21 +371,21 @@ usart_low_level_error low_level_usart::handleWaitForResponseState(bool *IsTimeou
 	return UsartErrorCode;
 }
 
-/// @brief Handle the Receive state of the Low-level USART FSM.
+/// @brief Handle the RECEIVE state of the Low-level USART FSM.
 /// @param IsSilencePtr Pointer to a boolean that will be set to true if silence is detected on the line
 /// @param IsOverLimitsPtr A pointer to a boolean variable that will be set to “true” if the number of bytes received
 /// exceeds the limit or if there are short pauses in the response and their total duration is too long
 /// @return The error code indicating the result of the operation
 usart_low_level_error low_level_usart::handleReceiveState(bool *IsSilencePtr, bool *IsOverLimitsPtr) {
-	assert(usart_low_level_error::NoError == UsartErrorCode);
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
+	assert(usart_low_level_state::OPEN == UsartState);
 	assert(-1 != SerialPortHandler);
 	assert(0 != TotalReceivedBytes);
 
 	*IsOverLimitsPtr = false;
 
 	checkSilence(IsSilencePtr);
-	if (usart_low_level_error::NoError != UsartErrorCode) {
+	if (usart_low_level_error::NO_ERROR != UsartErrorCode) {
 		return UsartErrorCode;
 	}
 	if (*IsSilencePtr) {
@@ -397,7 +397,7 @@ usart_low_level_error low_level_usart::handleReceiveState(bool *IsSilencePtr, bo
 	assert(NumberOfReceived <= (int)sizeof(ReceivedBytes));
 
 	if (NumberOfReceived <= 0) {
-		UsartErrorCode = usart_low_level_error::ReadFailed;
+		UsartErrorCode = usart_low_level_error::READ_FAILED;
 		handleCriticalError(__LINE__);
 		return UsartErrorCode;
 	}
@@ -438,14 +438,14 @@ usart_low_level_error low_level_usart::handleReceiveState(bool *IsSilencePtr, bo
 }
 
 usart_low_level_error low_level_usart::handleNoiseState(bool *IsSilencePtr) {
-	assert(usart_low_level_error::NoError == UsartErrorCode);
-	assert(usart_low_level_state::Open == UsartState);
+	assert(usart_low_level_error::NO_ERROR == UsartErrorCode);
+	assert(usart_low_level_state::OPEN == UsartState);
 	assert(-1 != SerialPortHandler);
 
 	*IsSilencePtr = false;
 
 	checkSilence(IsSilencePtr);
-	if (usart_low_level_error::NoError != UsartErrorCode) {
+	if (usart_low_level_error::NO_ERROR != UsartErrorCode) {
 		return UsartErrorCode;
 	}
 	if (!(*IsSilencePtr)) {

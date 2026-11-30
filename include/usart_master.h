@@ -12,9 +12,9 @@
 #define USART_BUFFER_SIZE 300
 
 enum class usart_low_level_state {
-	Uninitialized,
-	Open, // normal operation
-	Error
+	UNINITIALIZED,
+	OPEN, // normal operation
+	ERROR
 };
 
 class low_level_usart {

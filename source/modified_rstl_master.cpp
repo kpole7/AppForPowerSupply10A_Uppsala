@@ -47,15 +47,15 @@ enum class external_device_states : uint8_t {
 /// @note The index corresponds to the single_order_code enum value.
 static const uint8_t ResponseLengthLimits[] = {
     0,  // Placeholder for index 0
-    12, // InquiryPower
-    9,  // SetPower
-    10, // InquiryZ
-    5,  // SetZ
-    14, // InquiryPC
-    13, // SetPC
-    50, // InquiryST (44+6=50)
-    38, // InquiryVersion
-    23, // ResetErrors
+    12, // INQUIRY_POWER
+    9,  // SET_POWER
+    10, // INQUIRY_Z
+    5,  // SET_Z
+    14, // INQUIRY_PC
+    13, // SET_PC
+    50, // INQUIRY_ST (44+6=50)
+    38, // INQUIRY_VERSION
+    23, // RESET_ERRORS
 };
 
 static rstl_callback_function RstlCallback = nullptr;
@@ -79,9 +79,9 @@ static void printAllCharacters(const char *Buffer);
 //=================================================================================================
 
 modified_rstl_master::modified_rstl_master() {
-	CurrentState = rstl_master_fsm_state::Uninitialized;
+	CurrentState = rstl_master_fsm_state::UNINITIALIZED;
 	LowLevelUsartPtr = new low_level_usart();
-	OrderProcessingState = order_processing_state::NotReady;
+	OrderProcessingState = order_processing_state::NOT_READY;
 	IsResentTransmissionSuccessful = true;
 }
 
@@ -89,10 +89,10 @@ modified_rstl_master::~modified_rstl_master() { delete LowLevelUsartPtr; }
 
 usart_low_level_error modified_rstl_master::initialize() {
 	std::string PortName = "/dev/ttyUSB0";
-	CurrentState = rstl_master_fsm_state::IdleAndSend;
+	CurrentState = rstl_master_fsm_state::IDLE_AND_SEND;
 	usart_low_level_error Error = LowLevelUsartPtr->startModule(PortName);
-	if (Error != usart_low_level_error::NoError) {
-		CurrentState = rstl_master_fsm_state::CriticalError;
+	if (Error != usart_low_level_error::NO_ERROR) {
+		CurrentState = rstl_master_fsm_state::CRITICAL_ERROR;
 	}
 	return Error;
 }
@@ -104,7 +104,7 @@ usart_low_level_error modified_rstl_master::getUsartErrorCode() const { return L
 order_processing_state modified_rstl_master::getOrderProcessingState() const { return OrderProcessingState; }
 
 bool modified_rstl_master::placeOrder(const order_with_argument &NewOrder) {
-	if (OrderProcessingState != order_processing_state::Ready) {
+	if (OrderProcessingState != order_processing_state::READY) {
 		std::cout << "Order is not ready for placement (line " << __LINE__ << " in file " << __FILE__ << ")\n";
 		return false;
 	}
@@ -112,39 +112,39 @@ bool modified_rstl_master::placeOrder(const order_with_argument &NewOrder) {
 
 	// Formulate the command based on the current order
 	switch (NewOrder.OrderCode) {
-	case single_order_code::InquiryPower:
+	case single_order_code::INQUIRY_POWER:
 		CommandInTextFormat = "?POWER\r\n";
 		break;
-	case single_order_code::SetPower:
+	case single_order_code::SET_POWER:
 		if (0 == NewOrder.Argument) {
 			CommandInTextFormat = "POWER0\r\n";
 		}
 		else {
-			assert(NewOrder.Argument == 1); // Ensure the argument is valid for SetPower
+			assert(NewOrder.Argument == 1); // Ensure the argument is valid for SET_POWER
 			CommandInTextFormat = "POWER1\r\n";
 		}
 		break;
-	case single_order_code::InquiryZ:
+	case single_order_code::INQUIRY_Z:
 		CommandInTextFormat = "?Z\r\n";
 		break;
-	case single_order_code::SetZ:
+	case single_order_code::SET_Z:
 		assert(NewOrder.Argument >= 1);
 		assert(NewOrder.Argument <= PSU_NUMBER_OF_CHANNELS);
 		CommandInTextFormat = "Z" + std::to_string(NewOrder.Argument) + "\r\n";
 		break;
-	case single_order_code::InquiryPC:
+	case single_order_code::INQUIRY_PC:
 		CommandInTextFormat = "?PC\r\n";
 		break;
-	case single_order_code::SetPC:
+	case single_order_code::SET_PC:
 		placeOrderSetPC(NewOrder);
 		break;
-	case single_order_code::InquiryST:
+	case single_order_code::INQUIRY_ST:
 		CommandInTextFormat = "ST\r\n";
 		break;
-	case single_order_code::InquiryVersion:
+	case single_order_code::INQUIRY_VERSION:
 		CommandInTextFormat = "VERSION\r\n";
 		break;
-	case single_order_code::ResetErrors:
+	case single_order_code::RESET_ERRORS:
 		CommandInTextFormat = "RE\r\n";
 		break;
 	default:
@@ -155,7 +155,7 @@ bool modified_rstl_master::placeOrder(const order_with_argument &NewOrder) {
 	}
 
 	CurrentOrder = NewOrder;
-	OrderProcessingState = order_processing_state::Placed;
+	OrderProcessingState = order_processing_state::PLACED;
 
 	return true;
 }
@@ -188,25 +188,25 @@ bool modified_rstl_master::fsmTick(bool TerminationSignal) {
 	assert(LowLevelUsartPtr != nullptr);
 
 	switch (CurrentState) {
-	case rstl_master_fsm_state::Uninitialized:
+	case rstl_master_fsm_state::UNINITIALIZED:
 		fsmTickUninitialized();
 		break;
-	case rstl_master_fsm_state::IdleAndSend:
+	case rstl_master_fsm_state::IDLE_AND_SEND:
 		fsmTickIdleAndSend();
 		break;
-	case rstl_master_fsm_state::WaitForResponse:
+	case rstl_master_fsm_state::WAIT_FOR_RESPONSE:
 		fsmTickWaitForResponse();
 		break;
-	case rstl_master_fsm_state::Receive:
+	case rstl_master_fsm_state::RECEIVE:
 		fsmTickReceive();
 		break;
-	case rstl_master_fsm_state::Noise:
+	case rstl_master_fsm_state::NOISE:
 		fsmTickNoise();
 		break;
 	default:
-		assert(usart_low_level_error::NoError != LowLevelUsartPtr->getErrorCode());
-		assert(usart_low_level_state::Error == LowLevelUsartPtr->getState());
-		assert(CurrentState == rstl_master_fsm_state::CriticalError);
+		assert(usart_low_level_error::NO_ERROR != LowLevelUsartPtr->getErrorCode());
+		assert(usart_low_level_state::ERROR == LowLevelUsartPtr->getState());
+		assert(CurrentState == rstl_master_fsm_state::CRITICAL_ERROR);
 		// Wait for termination
 		break;
 	}
@@ -214,16 +214,16 @@ bool modified_rstl_master::fsmTick(bool TerminationSignal) {
 	printStateChanges(LowLevelUsartPtr, CurrentState, nullptr);
 #endif
 	switch (CurrentState) {
-	case rstl_master_fsm_state::IdleAndSend:
-	case rstl_master_fsm_state::Noise:
-		if (order_processing_state::Placed != OrderProcessingState) {
-			OrderProcessingState = order_processing_state::Ready;
+	case rstl_master_fsm_state::IDLE_AND_SEND:
+	case rstl_master_fsm_state::NOISE:
+		if (order_processing_state::PLACED != OrderProcessingState) {
+			OrderProcessingState = order_processing_state::READY;
 		}
 		break;
 
-	case rstl_master_fsm_state::WaitForResponse:
-	case rstl_master_fsm_state::Receive:
-		OrderProcessingState = order_processing_state::InProgress;
+	case rstl_master_fsm_state::WAIT_FOR_RESPONSE:
+	case rstl_master_fsm_state::RECEIVE:
+		OrderProcessingState = order_processing_state::IN_PROGRESS;
 		break;
 
 	default:
@@ -238,88 +238,88 @@ bool modified_rstl_master::fsmTick(bool TerminationSignal) {
 //=================================================================================================
 
 void modified_rstl_master::fsmTickUninitialized() {
-	assert(usart_low_level_state::Error != LowLevelUsartPtr->getState());
+	assert(usart_low_level_state::ERROR != LowLevelUsartPtr->getState());
 	if (!SerialPortName.empty()) {
-		if (usart_low_level_state::Uninitialized == LowLevelUsartPtr->getState()) {
+		if (usart_low_level_state::UNINITIALIZED == LowLevelUsartPtr->getState()) {
 			usart_low_level_error Error = LowLevelUsartPtr->startModule(SerialPortName);
-			if (Error != usart_low_level_error::NoError) {
-				CurrentState = rstl_master_fsm_state::CriticalError;
+			if (Error != usart_low_level_error::NO_ERROR) {
+				CurrentState = rstl_master_fsm_state::CRITICAL_ERROR;
 				return;
 			}
 		}
-		assert(usart_low_level_state::Open == LowLevelUsartPtr->getState());
+		assert(usart_low_level_state::OPEN == LowLevelUsartPtr->getState());
 		if (RstlCallback != nullptr) {
 			// The FSM can operate normally because the USART port is open and the callback is set
-			CurrentState = rstl_master_fsm_state::IdleAndSend;
+			CurrentState = rstl_master_fsm_state::IDLE_AND_SEND;
 		}
 	}
 }
 
 void modified_rstl_master::fsmTickIdleAndSend() {
-	assert(usart_low_level_state::Open == LowLevelUsartPtr->getState());
+	assert(usart_low_level_state::OPEN == LowLevelUsartPtr->getState());
 	bool Silence = false;
 	assert(static_cast<uint8_t>(CurrentOrder.OrderCode) <
 	       sizeof(ResponseLengthLimits) / sizeof(ResponseLengthLimits[0]));
 	uint8_t ExpectedResponseLimit = ResponseLengthLimits[static_cast<uint8_t>(CurrentOrder.OrderCode)]; // TODO
 	usart_low_level_error Error =
 	    LowLevelUsartPtr->handleIdleAndSendState(&Silence, CommandInTextFormat, ExpectedResponseLimit);
-	if (Error != usart_low_level_error::NoError) {
-		CurrentState = rstl_master_fsm_state::CriticalError;
+	if (Error != usart_low_level_error::NO_ERROR) {
+		CurrentState = rstl_master_fsm_state::CRITICAL_ERROR;
 		return;
 	}
 	if (Silence) {
 		if (!CommandInTextFormat.empty()) {
 			// The current command has been copied and is now being sent
 			CommandInTextFormat.clear(); // Clear the current command pointer
-			CurrentState = rstl_master_fsm_state::WaitForResponse;
+			CurrentState = rstl_master_fsm_state::WAIT_FOR_RESPONSE;
 			return;
 		}
 		// No current command to send, remain in IdleAndSend state
 		return;
 	}
 	// Unexpected input while expecting silence
-	CurrentState = rstl_master_fsm_state::Noise;
+	CurrentState = rstl_master_fsm_state::NOISE;
 	std::cout << "Noise (1) #" << static_cast<int>(CurrentOrder.OrderCode) << " (line " << __LINE__ << " in file "
 	          << __FILE__ << ")\n";
 }
 
 void modified_rstl_master::fsmTickWaitForResponse() {
-	assert(usart_low_level_state::Open == LowLevelUsartPtr->getState());
+	assert(usart_low_level_state::OPEN == LowLevelUsartPtr->getState());
 	bool TimeoutExceeded = false;
 	bool Silence = false;
 	bool LimitsExceeded = false;
 	usart_low_level_error Error =
 	    LowLevelUsartPtr->handleWaitForResponseState(&TimeoutExceeded, &Silence, &LimitsExceeded);
-	if (Error != usart_low_level_error::NoError) {
-		CurrentState = rstl_master_fsm_state::CriticalError;
+	if (Error != usart_low_level_error::NO_ERROR) {
+		CurrentState = rstl_master_fsm_state::CRITICAL_ERROR;
 		return;
 	}
 	if (TimeoutExceeded) {
 		// The silence lasted longer than expected
-		CurrentState = rstl_master_fsm_state::IdleAndSend;
+		CurrentState = rstl_master_fsm_state::IDLE_AND_SEND;
 		return;
 	}
 	if (Silence) {
-		// Remain in the WaitForResponse state until silence is detected
+		// Remain in the WAIT_FOR_RESPONSE state until silence is detected
 		return;
 	}
 	if (LimitsExceeded) {
-		CurrentState = rstl_master_fsm_state::Noise;
+		CurrentState = rstl_master_fsm_state::NOISE;
 		std::cout << "Noise (2) #" << static_cast<int>(CurrentOrder.OrderCode) << " (line " << __LINE__ << " in file "
 		          << __FILE__ << ")\n";
 		return;
 	}
-	// Receive incoming transmission until silence is detected
-	CurrentState = rstl_master_fsm_state::Receive;
+	// RECEIVE incoming transmission until silence is detected
+	CurrentState = rstl_master_fsm_state::RECEIVE;
 }
 
 void modified_rstl_master::fsmTickReceive() {
-	assert(usart_low_level_state::Open == LowLevelUsartPtr->getState());
+	assert(usart_low_level_state::OPEN == LowLevelUsartPtr->getState());
 	bool Silence = false;
 	bool LimitsExceeded = false;
 	usart_low_level_error Error = LowLevelUsartPtr->handleReceiveState(&Silence, &LimitsExceeded);
-	if (Error != usart_low_level_error::NoError) {
-		CurrentState = rstl_master_fsm_state::CriticalError;
+	if (Error != usart_low_level_error::NO_ERROR) {
+		CurrentState = rstl_master_fsm_state::CRITICAL_ERROR;
 		return;
 	}
 	if (Silence) {
@@ -334,7 +334,7 @@ void modified_rstl_master::fsmTickReceive() {
 		ReceivingBuffer += EssentialStart;
 
 		if (!IsResponseSyntaxCorrect) {
-			CurrentState = rstl_master_fsm_state::Noise;
+			CurrentState = rstl_master_fsm_state::NOISE;
 			std::cout << "Response syntax incorrect for order #" << static_cast<int>(CurrentOrder.OrderCode)
 			          << " (line " << __LINE__ << " in file " << __FILE__ << ")\n";
 			return;
@@ -342,36 +342,36 @@ void modified_rstl_master::fsmTickReceive() {
 
 		// Call the registered callback function
 		(*RstlCallback)(IsResponseSyntaxCorrect, ValueReturned, ReceivingBuffer, EssentialLength);
-		CurrentState = rstl_master_fsm_state::IdleAndSend; // the command-response cycle successfully completed
+		CurrentState = rstl_master_fsm_state::IDLE_AND_SEND; // the command-response cycle successfully completed
 		IsResentTransmissionSuccessful = true;
 		return;
 	}
 	if (LimitsExceeded) {
-		CurrentState = rstl_master_fsm_state::Noise;
+		CurrentState = rstl_master_fsm_state::NOISE;
 		std::cout << "Noise (3) #" << static_cast<int>(CurrentOrder.OrderCode) << " (line " << __LINE__ << " in file "
 		          << __FILE__ << ")\n";
 		return;
 	}
 
-	// Remain in the Receive state until either silence is detected or limits are exceeded
+	// Remain in the RECEIVE state until either silence is detected or limits are exceeded
 }
 
 void modified_rstl_master::fsmTickNoise() {
-	assert(usart_low_level_state::Open == LowLevelUsartPtr->getState());
+	assert(usart_low_level_state::OPEN == LowLevelUsartPtr->getState());
 	bool Silence = false;
 	usart_low_level_error Error = LowLevelUsartPtr->handleNoiseState(&Silence);
 
-	if (Error != usart_low_level_error::NoError) {
-		CurrentState = rstl_master_fsm_state::CriticalError;
+	if (Error != usart_low_level_error::NO_ERROR) {
+		CurrentState = rstl_master_fsm_state::CRITICAL_ERROR;
 		return;
 	}
 	if (Silence) {
-		// Silence detected, try getting back to IdleAndSend state
-		CurrentState = rstl_master_fsm_state::IdleAndSend;
+		// Silence detected, try getting back to IDLE_AND_SEND state
+		CurrentState = rstl_master_fsm_state::IDLE_AND_SEND;
 		return;
 	}
 
-	// Remain in the Noise state
+	// Remain in the NOISE state
 }
 
 void modified_rstl_master::placeOrderSetPC(const order_with_argument &NewOrder) {
@@ -437,9 +437,9 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 	EssentialResponseLength = 0;
 
 	switch (CurrentOrder.OrderCode) {
-	case single_order_code::SetPC:
-	case single_order_code::SetPower:
-	case single_order_code::SetZ: {
+	case single_order_code::SET_PC:
+	case single_order_code::SET_POWER:
+	case single_order_code::SET_Z: {
 		bool Success = (0 == strcmp(ReceivingBuffer, ">"));
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
@@ -447,7 +447,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 		}
 	} break;
 
-	case single_order_code::ResetErrors: {
+	case single_order_code::RESET_ERRORS: {
 		bool Success = (0 == strcmp(ReceivingBuffer, "Resetting errors\r\n>"));
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
@@ -455,7 +455,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 		}
 	} break;
 
-	case single_order_code::InquiryPower: {
+	case single_order_code::INQUIRY_POWER: {
 		bool Success = testAndExtractOneDigit(ReceivingBuffer, "#\r\n>", 5, ValueReturnedInResponse, 1, 0, 1);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
@@ -464,7 +464,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 		ReceivedValueInResponse = ValueReturnedInResponse;
 	} break;
 
-	case single_order_code::InquiryZ: {
+	case single_order_code::INQUIRY_Z: {
 		bool Success = testAndExtractOneDigit(ReceivingBuffer, "Z=#\r\n>", 7, ValueReturnedInResponse, 3, 1,
 		                                      PSU_NUMBER_OF_CHANNELS);
 		if (!Success) {
@@ -474,7 +474,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 		ReceivedValueInResponse = ValueReturnedInResponse;
 	} break;
 
-	case single_order_code::InquiryVersion: {
+	case single_order_code::INQUIRY_VERSION: {
 		bool Success = parseInquiryVersion(ReceivingBuffer, EssentialResponseLength);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
@@ -483,7 +483,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 		EssentialResponseStart = 9;
 	} break;
 
-	case single_order_code::InquiryST: {
+	case single_order_code::INQUIRY_ST: {
 		bool Success = parseInquiryStatus(ReceivingBuffer, ValueReturnedInResponse, EssentialResponseLength);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
@@ -495,7 +495,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 		ReceivedValueInResponse = static_cast<int16_t>(ExternalDeviceSimplifiedState);
 	} break;
 
-	case single_order_code::InquiryPC: {
+	case single_order_code::INQUIRY_PC: {
 		bool Success = parseInquiryPC(ReceivingBuffer, ValueReturnedInResponse);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);

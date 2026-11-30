@@ -34,14 +34,13 @@ enum class initialization_failure_codes : uint8_t {
 };
 
 enum class usart_low_level_error : uint8_t {
-	NoError,
-	UsartDeviceNotFound, // port manipulation error
-	OpenFailed,          // port manipulation error
-	SelectFailed,        // port manipulation error
-	ReadFailed,          // port manipulation error
-	WriteFailed,         // port manipulation error
-	InternalError,       // internal error within the usart_master module
-	CallError            // internal error within this module
+	NO_ERROR,
+	USART_DEVICE_NOT_FOUND, // port manipulation error
+	OPEN_FAILED,            // port manipulation error
+	SELECT_FAILED,          // port manipulation error
+	READ_FAILED,            // port manipulation error
+	WRITE_FAILED,           // port manipulation error
+	INTERNAL_ERROR,         // internal error within the usart_master module
 };
 
 #endif // SOURCE_CONFIG_H_

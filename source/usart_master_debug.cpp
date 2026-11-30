@@ -17,32 +17,32 @@
 static auto TimeReference = std::chrono::high_resolution_clock::now();
 
 static const order_with_argument MyOrders[26] = {
-    {single_order_code::InquiryPower, 0},   // a
-    {single_order_code::InquiryZ, 0},       // b
-    {single_order_code::InquiryPC, 0},      // c
-    {single_order_code::InquiryST, 0},      // d
-    {single_order_code::InquiryVersion, 0}, // e
-    {single_order_code::ResetErrors, 0},    // f
-    {single_order_code::SetPower, 1},       // g
-    {single_order_code::SetPower, 0},       // h
-    {single_order_code::SetZ, 1},           // i
-    {single_order_code::SetZ, 2},           // j
-    {single_order_code::SetPC, 0},          // k
-    {single_order_code::SetPC, 100},        // l
-    {single_order_code::SetPC, 200},        // m
-    {single_order_code::SetPC, 10},         // n
-    {single_order_code::SetPC, 70},         // o
-    {single_order_code::SetPC, 59},         // p
-    {single_order_code::SetPC, 170},        // q
-    {single_order_code::SetPC, 999},        // r
-    {single_order_code::SetPC, 1000},       // s
-    {single_order_code::SetPC, -100},       // t
-    {single_order_code::SetPC, -200},       // u
-    {single_order_code::SetPC, -10},        // v
-    {single_order_code::SetPC, -70},        // w
-    {single_order_code::SetPC, -59},        // x
-    {single_order_code::SetPC, -170},       // y
-    {single_order_code::SetPC, -1000}       // z
+    {single_order_code::INQUIRY_POWER, 0},   // a
+    {single_order_code::INQUIRY_Z, 0},       // b
+    {single_order_code::INQUIRY_PC, 0},      // c
+    {single_order_code::INQUIRY_ST, 0},      // d
+    {single_order_code::INQUIRY_VERSION, 0}, // e
+    {single_order_code::RESET_ERRORS, 0},    // f
+    {single_order_code::SET_POWER, 1},       // g
+    {single_order_code::SET_POWER, 0},       // h
+    {single_order_code::SET_Z, 1},           // i
+    {single_order_code::SET_Z, 2},           // j
+    {single_order_code::SET_PC, 0},          // k
+    {single_order_code::SET_PC, 100},        // l
+    {single_order_code::SET_PC, 200},        // m
+    {single_order_code::SET_PC, 10},         // n
+    {single_order_code::SET_PC, 70},         // o
+    {single_order_code::SET_PC, 59},         // p
+    {single_order_code::SET_PC, 170},        // q
+    {single_order_code::SET_PC, 999},        // r
+    {single_order_code::SET_PC, 1000},       // s
+    {single_order_code::SET_PC, -100},       // t
+    {single_order_code::SET_PC, -200},       // u
+    {single_order_code::SET_PC, -10},        // v
+    {single_order_code::SET_PC, -70},        // w
+    {single_order_code::SET_PC, -59},        // x
+    {single_order_code::SET_PC, -170},       // y
+    {single_order_code::SET_PC, -1000}       // z
 };
 
 void printResults(bool IsResponseSuccessful, int16_t ValueReturnedInResponse, const char *EssentialResponsePtr,
@@ -139,9 +139,9 @@ void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState
 	if (nullptr == UsartPtr) {
 		return;
 	}
-	static usart_low_level_state LastState = usart_low_level_state::Uninitialized;
-	static usart_low_level_error LastErrorCode = usart_low_level_error::NoError;
-	static rstl_master_fsm_state LastFsmState = rstl_master_fsm_state::Uninitialized;
+	static usart_low_level_state LastState = usart_low_level_state::UNINITIALIZED;
+	static usart_low_level_error LastErrorCode = usart_low_level_error::NO_ERROR;
+	static rstl_master_fsm_state LastFsmState = rstl_master_fsm_state::UNINITIALIZED;
 	bool StateChanged = (LastState != UsartPtr->getState());
 	bool ErrorChanged = (LastErrorCode != UsartPtr->getErrorCode());
 	bool FsmStateChanged = (LastFsmState != FsmState);

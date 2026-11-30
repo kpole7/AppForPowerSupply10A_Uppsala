@@ -30,54 +30,54 @@
 
 enum class top_level_fsm_states : uint8_t {
 	// Initialization states
-	Uninitialized = 0,
-	GettingVersion = 1,
-	OptionalInitialPause = 2, // used after transmission failures during initialization
+	UNINITIALIZED = 0,
+	GETTING_VERSION = 1,
+	OPTIONAL_INITIAL_PAUSE = 2, // used after transmission failures during initialization
 
 	// Monitoring-only states
-	OptionalIdlePause = 3, // used after transmission failures during normal operation
-	CheckingStatus = 4,
-	SelectingChannel1 = 5,
-	CheckingChannel1 = 6,
-	GettingSetpoint1 = 7,
-	SelectingChannel2 = 8,
-	CheckingChannel2 = 9,
-	GettingSetpoint2 = 10,
-	RestBreak = 11, // can be finished if a new order arrives
+	OPTIONAL_IDLE_PAUSE = 3, // used after transmission failures during normal operation
+	CHECKING_STATUS = 4,
+	SELECTING_CHANNEL_1 = 5,
+	CHECKING_CHANNEL_1 = 6,
+	GETTING_SETPOINT_1 = 7,
+	SELECTING_CHANNEL_2 = 8,
+	CHECKING_CHANNEL_2 = 9,
+	GETTING_SETPOINT_2 = 10,
+	REST_BREAK = 11, // can be finished if a new order arrives
 
 	// User interaction states in response to a 'power on' request
-	PowerOnExecuting = 12,
-	PowerOnChecking = 13, // i.e. checking status
-	PowerOnSummary = 14,
+	POWER_ON_EXECUTING = 12,
+	POWER_ON_CHECKING = 13, // i.e. checking status
+	POWER_ON_SUMMARY = 14,
 
 	// User interaction states in response to a 'power off' request
-	PowerOffExecuting = 15,
-	PowerOffChecking = 16, // i.e. checking status
-	PowerOffSummary = 17,
+	POWER_OFF_EXECUTING = 15,
+	POWER_OFF_CHECKING = 16, // i.e. checking status
+	POWER_OFF_SUMMARY = 17,
 
 	// User interaction states in response to a 'change setpoint 1' request
-	Setpoint1SelectingChannel = 18,
-	Setpoint1CheckingChannel = 19,
-	Setpoint1Executing = 20,
-	Setpoint1Summary = 21,
+	SETPOINT_1_SELECTING_CHANNEL = 18,
+	SETPOINT_1_CHECKING_CHANNEL = 19,
+	SETPOINT_1_EXECUTING = 20,
+	SETPOINT_1_SUMMARY = 21,
 
 	// User interaction states in response to a 'change setpoint 2' request
-	Setpoint2SelectingChannel = 22,
-	Setpoint2CheckingChannel = 23,
-	Setpoint2Executing = 24,
-	Setpoint2Summary = 25,
+	SETPOINT_2_SELECTING_CHANNEL = 22,
+	SETPOINT_2_CHECKING_CHANNEL = 23,
+	SETPOINT_2_EXECUTING = 24,
+	SETPOINT_2_SUMMARY = 25,
 
 	// Error state
-	PermanentError = 26
+	PERMANENT_ERROR = 26
 };
 
 //=================================================================================================
 // Local variables
 //=================================================================================================
 
-static top_level_fsm_states TopLevelFsmState = top_level_fsm_states::Uninitialized;
-static top_level_fsm_states PreviousTopLevelFsmState = top_level_fsm_states::Uninitialized;
-static top_level_fsm_states AnotherPreviousTopLevelFsmState = top_level_fsm_states::Uninitialized;
+static top_level_fsm_states TopLevelFsmState = top_level_fsm_states::UNINITIALIZED;
+static top_level_fsm_states PreviousTopLevelFsmState = top_level_fsm_states::UNINITIALIZED;
+static top_level_fsm_states AnotherPreviousTopLevelFsmState = top_level_fsm_states::UNINITIALIZED;
 
 //=================================================================================================
 // Local function prototypes
@@ -105,7 +105,7 @@ static void topLevelFsmSetpoint2SummaryState();
 // Global function definitions
 //=================================================================================================
 
-void initializeTopLevelFsm() { TopLevelFsmState = top_level_fsm_states::Uninitialized; }
+void initializeTopLevelFsm() { TopLevelFsmState = top_level_fsm_states::UNINITIALIZED; }
 
 void topLevelFsmTick(bool TerminationSignal) {
 	if (TerminationSignal) {
@@ -115,184 +115,184 @@ void topLevelFsmTick(bool TerminationSignal) {
 	usart_low_level_error ErrorCode;
 	rstl_master_fsm_state RstlMasterState = getRstlMasterState(ErrorCode);
 	ReceivedUsartErrorCode.store(ErrorCode, std::memory_order_release);
-	if (RstlMasterState == rstl_master_fsm_state::CriticalError) {
-		TopLevelFsmState = top_level_fsm_states::PermanentError;
+	if (RstlMasterState == rstl_master_fsm_state::CRITICAL_ERROR) {
+		TopLevelFsmState = top_level_fsm_states::PERMANENT_ERROR;
 	}
 
 	switch (TopLevelFsmState) {
 
 		// Initialization states
 
-	case top_level_fsm_states::Uninitialized:
-		topLevelCommonCommand(top_level_fsm_states::OptionalInitialPause, single_order_code::InquiryVersion, 0,
-		                      top_level_fsm_states::GettingVersion);
+	case top_level_fsm_states::UNINITIALIZED:
+		topLevelCommonCommand(top_level_fsm_states::OPTIONAL_INITIAL_PAUSE, single_order_code::INQUIRY_VERSION, 0,
+		                      top_level_fsm_states::GETTING_VERSION);
 		break;
 
-	case top_level_fsm_states::GettingVersion:
-		topLevelCommonCommand(top_level_fsm_states::OptionalInitialPause, single_order_code::InquiryST, 0,
-		                      top_level_fsm_states::CheckingStatus);
+	case top_level_fsm_states::GETTING_VERSION:
+		topLevelCommonCommand(top_level_fsm_states::OPTIONAL_INITIAL_PAUSE, single_order_code::INQUIRY_ST, 0,
+		                      top_level_fsm_states::CHECKING_STATUS);
 		break;
 
-	case top_level_fsm_states::OptionalInitialPause:
-		inescapablePauseThenCommandAndJump(OPTIONAL_INITIAL_PAUSE_TICKS, single_order_code::NoOrder, 0,
-		                                   top_level_fsm_states::Uninitialized);
+	case top_level_fsm_states::OPTIONAL_INITIAL_PAUSE:
+		inescapablePauseThenCommandAndJump(OPTIONAL_INITIAL_PAUSE_TICKS, single_order_code::NO_ORDER, 0,
+		                                   top_level_fsm_states::UNINITIALIZED);
 		break;
 
 		// Monitoring-only states
 
-	case top_level_fsm_states::OptionalIdlePause:
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::InquiryST, 0,
-		                                   top_level_fsm_states::CheckingStatus);
+	case top_level_fsm_states::OPTIONAL_IDLE_PAUSE:
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::INQUIRY_ST, 0,
+		                                   top_level_fsm_states::CHECKING_STATUS);
 		break;
 
-	case top_level_fsm_states::CheckingStatus: {
-		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OptionalIdlePause);
+	case top_level_fsm_states::CHECKING_STATUS: {
+		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OPTIONAL_IDLE_PAUSE);
 		if (SuccessfulResponse) {
 			int16_t ReceivedMainPowerStateValue = getReceivedNumericalData();
 			ReceivedMainPowerState.store(static_cast<main_power_state>(ReceivedMainPowerStateValue),
 			                             std::memory_order_release);
 			AwakeGuiRefresh = true;
-			topLevelFsmPlaceOrder(single_order_code::SetZ, 1, top_level_fsm_states::SelectingChannel1);
+			topLevelFsmPlaceOrder(single_order_code::SET_Z, 1, top_level_fsm_states::SELECTING_CHANNEL_1);
 		}
 	} break;
 
-	case top_level_fsm_states::SelectingChannel1: {
-		topLevelCommonCommand(top_level_fsm_states::OptionalIdlePause, single_order_code::InquiryZ, 0,
-		                      top_level_fsm_states::CheckingChannel1);
+	case top_level_fsm_states::SELECTING_CHANNEL_1: {
+		topLevelCommonCommand(top_level_fsm_states::OPTIONAL_IDLE_PAUSE, single_order_code::INQUIRY_Z, 0,
+		                      top_level_fsm_states::CHECKING_CHANNEL_1);
 	} break;
 
-	case top_level_fsm_states::CheckingChannel1: {
-		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OptionalIdlePause);
+	case top_level_fsm_states::CHECKING_CHANNEL_1: {
+		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OPTIONAL_IDLE_PAUSE);
 		if (SuccessfulResponse) {
 			int16_t Value = getReceivedNumericalData();
 			if (Value != 1) {
-				TopLevelFsmState = top_level_fsm_states::OptionalIdlePause;
+				TopLevelFsmState = top_level_fsm_states::OPTIONAL_IDLE_PAUSE;
 			}
 			else {
-				topLevelFsmPlaceOrder(single_order_code::InquiryPC, 0, top_level_fsm_states::GettingSetpoint1);
+				topLevelFsmPlaceOrder(single_order_code::INQUIRY_PC, 0, top_level_fsm_states::GETTING_SETPOINT_1);
 			}
 		}
 	} break;
 
-	case top_level_fsm_states::GettingSetpoint1: {
-		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OptionalIdlePause);
+	case top_level_fsm_states::GETTING_SETPOINT_1: {
+		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OPTIONAL_IDLE_PAUSE);
 		if (SuccessfulResponse) {
 			int16_t Value = getReceivedNumericalData();
 			ReceivedSetpoint1.store(Value, std::memory_order_release);
 			IsFreshReceivedSetpoint1.store(true, std::memory_order_release);
 
-			topLevelFsmPlaceOrder(single_order_code::SetZ, 2, top_level_fsm_states::SelectingChannel2);
+			topLevelFsmPlaceOrder(single_order_code::SET_Z, 2, top_level_fsm_states::SELECTING_CHANNEL_2);
 		}
 	} break;
 
-	case top_level_fsm_states::SelectingChannel2: {
-		topLevelCommonCommand(top_level_fsm_states::OptionalIdlePause, single_order_code::InquiryZ, 0,
-		                      top_level_fsm_states::CheckingChannel2);
+	case top_level_fsm_states::SELECTING_CHANNEL_2: {
+		topLevelCommonCommand(top_level_fsm_states::OPTIONAL_IDLE_PAUSE, single_order_code::INQUIRY_Z, 0,
+		                      top_level_fsm_states::CHECKING_CHANNEL_2);
 	} break;
 
-	case top_level_fsm_states::CheckingChannel2: {
-		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OptionalIdlePause);
+	case top_level_fsm_states::CHECKING_CHANNEL_2: {
+		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OPTIONAL_IDLE_PAUSE);
 		if (SuccessfulResponse) {
 			int16_t Value = getReceivedNumericalData();
 			if (Value != 2) {
-				TopLevelFsmState = top_level_fsm_states::OptionalIdlePause;
+				TopLevelFsmState = top_level_fsm_states::OPTIONAL_IDLE_PAUSE;
 			}
 			else {
-				topLevelFsmPlaceOrder(single_order_code::InquiryPC, 0, top_level_fsm_states::GettingSetpoint2);
+				topLevelFsmPlaceOrder(single_order_code::INQUIRY_PC, 0, top_level_fsm_states::GETTING_SETPOINT_2);
 			}
 		}
 	} break;
 
-	case top_level_fsm_states::GettingSetpoint2: {
-		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OptionalIdlePause);
+	case top_level_fsm_states::GETTING_SETPOINT_2: {
+		bool SuccessfulResponse = checkResponseAndJumpOnFailure(top_level_fsm_states::OPTIONAL_IDLE_PAUSE);
 		if (SuccessfulResponse) {
 			int16_t Value = getReceivedNumericalData();
 			ReceivedSetpoint2.store(Value, std::memory_order_release);
 			IsFreshReceivedSetpoint2.store(true, std::memory_order_release);
 
-			topLevelFsmPlaceOrder(single_order_code::SetZ, 2, top_level_fsm_states::RestBreak);
+			topLevelFsmPlaceOrder(single_order_code::SET_Z, 2, top_level_fsm_states::REST_BREAK);
 		}
 	} break;
 
-	case top_level_fsm_states::RestBreak:
+	case top_level_fsm_states::REST_BREAK:
 		topLevelFsmRestBreakState();
 		break;
 
 		// User interaction states on the 'power on' event
 
-	case top_level_fsm_states::PowerOnExecuting:
-		topLevelCommonCommand(top_level_fsm_states::PowerOnSummary, single_order_code::InquiryST, 0,
-		                      top_level_fsm_states::PowerOnChecking);
+	case top_level_fsm_states::POWER_ON_EXECUTING:
+		topLevelCommonCommand(top_level_fsm_states::POWER_ON_SUMMARY, single_order_code::INQUIRY_ST, 0,
+		                      top_level_fsm_states::POWER_ON_CHECKING);
 		break;
 
-	case top_level_fsm_states::PowerOnChecking:
-		topLevelCommonCommand(top_level_fsm_states::PowerOnSummary, single_order_code::InquiryST, 0,
-		                      top_level_fsm_states::PowerOnSummary);
+	case top_level_fsm_states::POWER_ON_CHECKING:
+		topLevelCommonCommand(top_level_fsm_states::POWER_ON_SUMMARY, single_order_code::INQUIRY_ST, 0,
+		                      top_level_fsm_states::POWER_ON_SUMMARY);
 		break;
 
-	case top_level_fsm_states::PowerOnSummary:
+	case top_level_fsm_states::POWER_ON_SUMMARY:
 		topLevelFsmPowerOnSummaryState();
 		break;
 
 		// User interaction states on the 'power off' event
 
-	case top_level_fsm_states::PowerOffExecuting:
-		topLevelCommonCommand(top_level_fsm_states::PowerOffSummary, single_order_code::InquiryST, 0,
-		                      top_level_fsm_states::PowerOffChecking);
+	case top_level_fsm_states::POWER_OFF_EXECUTING:
+		topLevelCommonCommand(top_level_fsm_states::POWER_OFF_SUMMARY, single_order_code::INQUIRY_ST, 0,
+		                      top_level_fsm_states::POWER_OFF_CHECKING);
 		break;
 
-	case top_level_fsm_states::PowerOffChecking:
-		topLevelCommonCommand(top_level_fsm_states::PowerOffSummary, single_order_code::InquiryST, 0,
-		                      top_level_fsm_states::PowerOffSummary);
+	case top_level_fsm_states::POWER_OFF_CHECKING:
+		topLevelCommonCommand(top_level_fsm_states::POWER_OFF_SUMMARY, single_order_code::INQUIRY_ST, 0,
+		                      top_level_fsm_states::POWER_OFF_SUMMARY);
 		break;
 
-	case top_level_fsm_states::PowerOffSummary:
+	case top_level_fsm_states::POWER_OFF_SUMMARY:
 		topLevelFsmPowerOffSummaryState();
 		break;
 
 		// User interaction states on the 'change setpoint 1' event
 
-	case top_level_fsm_states::Setpoint1SelectingChannel:
-		topLevelCommonCommand(top_level_fsm_states::Setpoint1Summary, single_order_code::InquiryZ, 0,
-		                      top_level_fsm_states::Setpoint1CheckingChannel);
+	case top_level_fsm_states::SETPOINT_1_SELECTING_CHANNEL:
+		topLevelCommonCommand(top_level_fsm_states::SETPOINT_1_SUMMARY, single_order_code::INQUIRY_Z, 0,
+		                      top_level_fsm_states::SETPOINT_1_CHECKING_CHANNEL);
 		break;
 
-	case top_level_fsm_states::Setpoint1CheckingChannel:
+	case top_level_fsm_states::SETPOINT_1_CHECKING_CHANNEL:
 		topLevelFsmSetpoint1CheckingChannelState();
 		break;
 
-	case top_level_fsm_states::Setpoint1Executing:
-		topLevelCommonCommand(top_level_fsm_states::Setpoint1Summary, single_order_code::InquiryPC, 0,
-		                      top_level_fsm_states::Setpoint1Summary);
+	case top_level_fsm_states::SETPOINT_1_EXECUTING:
+		topLevelCommonCommand(top_level_fsm_states::SETPOINT_1_SUMMARY, single_order_code::INQUIRY_PC, 0,
+		                      top_level_fsm_states::SETPOINT_1_SUMMARY);
 		break;
 
-	case top_level_fsm_states::Setpoint1Summary:
+	case top_level_fsm_states::SETPOINT_1_SUMMARY:
 		topLevelFsmSetpoint1SummaryState();
 		break;
 
 		// User interaction states on the 'change setpoint 2' event
 
-	case top_level_fsm_states::Setpoint2SelectingChannel:
-		topLevelCommonCommand(top_level_fsm_states::Setpoint2Summary, single_order_code::InquiryZ, 0,
-		                      top_level_fsm_states::Setpoint2CheckingChannel);
+	case top_level_fsm_states::SETPOINT_2_SELECTING_CHANNEL:
+		topLevelCommonCommand(top_level_fsm_states::SETPOINT_2_SUMMARY, single_order_code::INQUIRY_Z, 0,
+		                      top_level_fsm_states::SETPOINT_2_CHECKING_CHANNEL);
 		break;
 
-	case top_level_fsm_states::Setpoint2CheckingChannel:
+	case top_level_fsm_states::SETPOINT_2_CHECKING_CHANNEL:
 		topLevelFsmSetpoint2CheckingChannelState();
 		break;
 
-	case top_level_fsm_states::Setpoint2Executing:
-		topLevelCommonCommand(top_level_fsm_states::Setpoint2Summary, single_order_code::InquiryPC, 0,
-		                      top_level_fsm_states::Setpoint2Summary);
+	case top_level_fsm_states::SETPOINT_2_EXECUTING:
+		topLevelCommonCommand(top_level_fsm_states::SETPOINT_2_SUMMARY, single_order_code::INQUIRY_PC, 0,
+		                      top_level_fsm_states::SETPOINT_2_SUMMARY);
 		break;
 
-	case top_level_fsm_states::Setpoint2Summary:
+	case top_level_fsm_states::SETPOINT_2_SUMMARY:
 		topLevelFsmSetpoint2SummaryState();
 		break;
 
 		// Error state
 
-	case top_level_fsm_states::PermanentError:
+	case top_level_fsm_states::PERMANENT_ERROR:
 		if (TopLevelFsmState != PreviousTopLevelFsmState) {
 			AwakeGuiRefresh = true;
 			std::cout << "PERMANENT ERROR ENCOUNTERED" << '\n';
@@ -333,14 +333,14 @@ static void topLevelFsmPlaceOrder(single_order_code NewCommand, int16_t Argument
 		TopLevelFsmState = NextStateOnSuccess;
 		return;
 	}
-	TopLevelFsmState = top_level_fsm_states::PermanentError; // Internal error or USART error
+	TopLevelFsmState = top_level_fsm_states::PERMANENT_ERROR; // Internal error or USART error
 }
 
 /// @brief Checks the response and jumps to the failure state if necessary
 /// @param NewStateOnFailure new state to jump to on failure
 /// @return True if the response is ready and successful, false otherwise
 static bool checkResponseAndJumpOnFailure(top_level_fsm_states NewStateOnFailure) {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return false;
 	}
 
@@ -355,7 +355,7 @@ static bool checkResponseAndJumpOnFailure(top_level_fsm_states NewStateOnFailure
 
 static void topLevelCommonCommand(top_level_fsm_states NextStateOnFailureBeforeCommand, single_order_code NewCommand,
                                   int16_t Argument, top_level_fsm_states NextStateAfterCommand) {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
@@ -377,7 +377,7 @@ static void inescapablePauseThenCommandAndJump(uint16_t PauseTicksMax, single_or
 		PauseCounter = 0; // Redundant reset
 	}
 
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
@@ -388,7 +388,7 @@ static void inescapablePauseThenCommandAndJump(uint16_t PauseTicksMax, single_or
 	PauseCounter = 0; // Reset after completing the pause
 	updateCommunicationQuality(-10);
 
-	if (single_order_code::NoOrder == NewCommand) {
+	if (single_order_code::NO_ORDER == NewCommand) {
 		TopLevelFsmState = NextState;
 		return;
 	}
@@ -398,22 +398,22 @@ static void inescapablePauseThenCommandAndJump(uint16_t PauseTicksMax, single_or
 
 static void topLevelFsmTakeUpNewOrder() {
 	if (CommandToBeSentPowerOn.load(std::memory_order_acquire)) {
-		topLevelFsmPlaceOrder(single_order_code::SetPower, 1, top_level_fsm_states::PowerOnExecuting);
+		topLevelFsmPlaceOrder(single_order_code::SET_POWER, 1, top_level_fsm_states::POWER_ON_EXECUTING);
 		CommandToBeSentPowerOn.store(false, std::memory_order_release);
 		return;
 	}
 	if (CommandToBeSentPowerOff.load(std::memory_order_acquire)) {
-		topLevelFsmPlaceOrder(single_order_code::SetPower, 0, top_level_fsm_states::PowerOffExecuting);
+		topLevelFsmPlaceOrder(single_order_code::SET_POWER, 0, top_level_fsm_states::POWER_OFF_EXECUTING);
 		CommandToBeSentPowerOff.store(false, std::memory_order_release);
 		return;
 	}
 	if (CommandToBeSentSetpoint1.load(std::memory_order_acquire)) {
-		topLevelFsmPlaceOrder(single_order_code::SetZ, 1, top_level_fsm_states::Setpoint1SelectingChannel);
+		topLevelFsmPlaceOrder(single_order_code::SET_Z, 1, top_level_fsm_states::SETPOINT_1_SELECTING_CHANNEL);
 		CommandToBeSentSetpoint1.store(false, std::memory_order_release);
 		return;
 	}
 	if (CommandToBeSentSetpoint2.load(std::memory_order_acquire)) {
-		topLevelFsmPlaceOrder(single_order_code::SetZ, 2, top_level_fsm_states::Setpoint2SelectingChannel);
+		topLevelFsmPlaceOrder(single_order_code::SET_Z, 2, top_level_fsm_states::SETPOINT_2_SELECTING_CHANNEL);
 		CommandToBeSentSetpoint2.store(false, std::memory_order_release);
 		return;
 	}
@@ -423,21 +423,21 @@ static void topLevelFsmRestBreakState() {
 	static bool IsResponseChecked;
 	static uint16_t RestBreakCounter = 0;
 
-	assert(getDifferentPreviousState() == top_level_fsm_states::GettingSetpoint2);
+	assert(getDifferentPreviousState() == top_level_fsm_states::GETTING_SETPOINT_2);
 
 	if (TopLevelFsmState != PreviousTopLevelFsmState) {
 		RestBreakCounter = 0;
 		IsResponseChecked = false;
 	}
 
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
 	if (!IsResponseChecked) {
 		IsResponseChecked = true;
 		if (!getIsResponseSuccessful()) {
-			TopLevelFsmState = top_level_fsm_states::OptionalIdlePause;
+			TopLevelFsmState = top_level_fsm_states::OPTIONAL_IDLE_PAUSE;
 			return;
 		}
 	}
@@ -457,27 +457,27 @@ static void topLevelFsmRestBreakState() {
 		return;
 	}
 	RestBreakCounter = 0;
-	topLevelFsmPlaceOrder(single_order_code::InquiryST, 0, top_level_fsm_states::CheckingStatus);
+	topLevelFsmPlaceOrder(single_order_code::INQUIRY_ST, 0, top_level_fsm_states::CHECKING_STATUS);
 }
 
 static void topLevelFsmPowerOnSummaryState() {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
 	top_level_fsm_states PreviousDifferentState = getDifferentPreviousState();
-	if (top_level_fsm_states::PowerOnExecuting == PreviousDifferentState) {
+	if (top_level_fsm_states::POWER_ON_EXECUTING == PreviousDifferentState) {
 		// Pause after failure related to power on command
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetPower, 1,
-		                                   top_level_fsm_states::PowerOnExecuting);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_POWER, 1,
+		                                   top_level_fsm_states::POWER_ON_EXECUTING);
 		return;
 	}
-	assert(top_level_fsm_states::PowerOnChecking == PreviousDifferentState);
+	assert(top_level_fsm_states::POWER_ON_CHECKING == PreviousDifferentState);
 
 	if (!getIsResponseSuccessful()) {
 		// Pause after failure related to check status command
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetPower, 1,
-		                                   top_level_fsm_states::PowerOnExecuting);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_POWER, 1,
+		                                   top_level_fsm_states::POWER_ON_EXECUTING);
 		return;
 	}
 	int16_t ReceivedData = getReceivedNumericalData();
@@ -485,8 +485,8 @@ static void topLevelFsmPowerOnSummaryState() {
 	assert(ReceivedMainPowerStateValue < main_power_state::UNDEFINED);
 	if (ReceivedMainPowerStateValue != main_power_state::RISING) {
 		// Pause after failure related to check status command
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetPower, 1,
-		                                   top_level_fsm_states::PowerOnExecuting);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_POWER, 1,
+		                                   top_level_fsm_states::POWER_ON_EXECUTING);
 		return;
 	}
 
@@ -494,27 +494,27 @@ static void topLevelFsmPowerOnSummaryState() {
 
 	ReceivedMainPowerState.store(ReceivedMainPowerStateValue, std::memory_order_release);
 	AwakeGuiRefresh = true;
-	topLevelFsmPlaceOrder(single_order_code::InquiryST, 0, top_level_fsm_states::CheckingStatus);
+	topLevelFsmPlaceOrder(single_order_code::INQUIRY_ST, 0, top_level_fsm_states::CHECKING_STATUS);
 }
 
 static void topLevelFsmPowerOffSummaryState() {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
 	top_level_fsm_states PreviousDifferentState = getDifferentPreviousState();
-	if (top_level_fsm_states::PowerOffExecuting == PreviousDifferentState) {
+	if (top_level_fsm_states::POWER_OFF_EXECUTING == PreviousDifferentState) {
 		// Pause after failure related to power off command
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetPower, 0,
-		                                   top_level_fsm_states::PowerOffExecuting);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_POWER, 0,
+		                                   top_level_fsm_states::POWER_OFF_EXECUTING);
 		return;
 	}
-	assert(top_level_fsm_states::PowerOffChecking == PreviousDifferentState);
+	assert(top_level_fsm_states::POWER_OFF_CHECKING == PreviousDifferentState);
 
 	if (!getIsResponseSuccessful()) {
 		// Pause after failure related to check status command
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetPower, 0,
-		                                   top_level_fsm_states::PowerOffExecuting);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_POWER, 0,
+		                                   top_level_fsm_states::POWER_OFF_EXECUTING);
 		return;
 	}
 	int16_t ReceivedData = getReceivedNumericalData();
@@ -522,8 +522,8 @@ static void topLevelFsmPowerOffSummaryState() {
 	assert(ReceivedMainPowerStateValue < main_power_state::UNDEFINED);
 	if (ReceivedMainPowerStateValue != main_power_state::FALLING) {
 		// Pause after failure related to check status command
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetPower, 0,
-		                                   top_level_fsm_states::PowerOffExecuting);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_POWER, 0,
+		                                   top_level_fsm_states::POWER_OFF_EXECUTING);
 		return;
 	}
 
@@ -533,50 +533,50 @@ static void topLevelFsmPowerOffSummaryState() {
 	AwakeGuiRefresh = true;
 
 	// Jump to the monitoring-only sequence
-	topLevelFsmPlaceOrder(single_order_code::InquiryST, 0, top_level_fsm_states::CheckingStatus);
+	topLevelFsmPlaceOrder(single_order_code::INQUIRY_ST, 0, top_level_fsm_states::CHECKING_STATUS);
 }
 
 static void topLevelFsmSetpoint1CheckingChannelState() {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
 	top_level_fsm_states PreviousDifferentState = getDifferentPreviousState();
-	assert(top_level_fsm_states::Setpoint1SelectingChannel == PreviousDifferentState);
+	assert(top_level_fsm_states::SETPOINT_1_SELECTING_CHANNEL == PreviousDifferentState);
 
 	if (!getIsResponseSuccessful()) {
 		// Pause after failure
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetZ, 1,
-		                                   top_level_fsm_states::Setpoint1SelectingChannel);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_Z, 1,
+		                                   top_level_fsm_states::SETPOINT_1_SELECTING_CHANNEL);
 		return;
 	}
 	int16_t ReceivedData = getReceivedNumericalData();
 	assert((ReceivedData >= 0) && (ReceivedData <= PSU_NUMBER_OF_CHANNELS));
 	if (ReceivedData != 1) {
 		// Pause after failure
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetZ, 1,
-		                                   top_level_fsm_states::Setpoint1SelectingChannel);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_Z, 1,
+		                                   top_level_fsm_states::SETPOINT_1_SELECTING_CHANNEL);
 		return;
 	}
 
 	// If we reach this point, the channel selection is successful
 
-	topLevelFsmPlaceOrder(single_order_code::SetPC, ValueToBeSentSetpoint1.load(std::memory_order_acquire),
-	                      top_level_fsm_states::Setpoint1Executing);
+	topLevelFsmPlaceOrder(single_order_code::SET_PC, ValueToBeSentSetpoint1.load(std::memory_order_acquire),
+	                      top_level_fsm_states::SETPOINT_1_EXECUTING);
 }
 
 static void topLevelFsmSetpoint1SummaryState() {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
 	single_order_code RecentOrder = getRecentOrder();
 	int16_t ReceivedData = getReceivedNumericalData();
-	if ((RecentOrder != single_order_code::InquiryPC) || !getIsResponseSuccessful() ||
+	if ((RecentOrder != single_order_code::INQUIRY_PC) || !getIsResponseSuccessful() ||
 	    (ReceivedData != ValueToBeSentSetpoint1.load(std::memory_order_acquire))) {
 		// Pause after failure
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetZ, 1,
-		                                   top_level_fsm_states::Setpoint1SelectingChannel);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_Z, 1,
+		                                   top_level_fsm_states::SETPOINT_1_SELECTING_CHANNEL);
 		return;
 	}
 
@@ -584,50 +584,50 @@ static void topLevelFsmSetpoint1SummaryState() {
 	IsFreshReceivedSetpoint1.store(true, std::memory_order_release);
 
 	// Jump to the monitoring-only sequence
-	topLevelFsmPlaceOrder(single_order_code::InquiryST, 0, top_level_fsm_states::CheckingStatus);
+	topLevelFsmPlaceOrder(single_order_code::INQUIRY_ST, 0, top_level_fsm_states::CHECKING_STATUS);
 }
 
 static void topLevelFsmSetpoint2CheckingChannelState() {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
 	top_level_fsm_states PreviousDifferentState = getDifferentPreviousState();
-	assert(top_level_fsm_states::Setpoint2SelectingChannel == PreviousDifferentState);
+	assert(top_level_fsm_states::SETPOINT_2_SELECTING_CHANNEL == PreviousDifferentState);
 
 	if (!getIsResponseSuccessful()) {
 		// Pause after failure
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetZ, 2,
-		                                   top_level_fsm_states::Setpoint2SelectingChannel);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_Z, 2,
+		                                   top_level_fsm_states::SETPOINT_2_SELECTING_CHANNEL);
 		return;
 	}
 	int16_t ReceivedData = getReceivedNumericalData();
 	assert((ReceivedData >= 0) && (ReceivedData <= PSU_NUMBER_OF_CHANNELS));
 	if (ReceivedData != 2) {
 		// Pause after failure
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetZ, 2,
-		                                   top_level_fsm_states::Setpoint2SelectingChannel);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_Z, 2,
+		                                   top_level_fsm_states::SETPOINT_2_SELECTING_CHANNEL);
 		return;
 	}
 
 	// If we reach this point, the channel selection is successful
 
-	topLevelFsmPlaceOrder(single_order_code::SetPC, ValueToBeSentSetpoint2.load(std::memory_order_acquire),
-	                      top_level_fsm_states::Setpoint2Executing);
+	topLevelFsmPlaceOrder(single_order_code::SET_PC, ValueToBeSentSetpoint2.load(std::memory_order_acquire),
+	                      top_level_fsm_states::SETPOINT_2_EXECUTING);
 }
 
 static void topLevelFsmSetpoint2SummaryState() {
-	if (getOrderProcessingState() != order_processing_state::Ready) {
+	if (getOrderProcessingState() != order_processing_state::READY) {
 		return;
 	}
 
 	single_order_code RecentOrder = getRecentOrder();
 	int16_t ReceivedData = getReceivedNumericalData();
-	if ((RecentOrder != single_order_code::InquiryPC) || !getIsResponseSuccessful() ||
+	if ((RecentOrder != single_order_code::INQUIRY_PC) || !getIsResponseSuccessful() ||
 	    (ReceivedData != ValueToBeSentSetpoint2.load(std::memory_order_acquire))) {
 		// Pause after failure
-		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SetZ, 2,
-		                                   top_level_fsm_states::Setpoint2SelectingChannel);
+		inescapablePauseThenCommandAndJump(OPTIONAL_IDLE_PAUSE_TICKS, single_order_code::SET_Z, 2,
+		                                   top_level_fsm_states::SETPOINT_2_SELECTING_CHANNEL);
 		return;
 	}
 
@@ -635,5 +635,5 @@ static void topLevelFsmSetpoint2SummaryState() {
 	IsFreshReceivedSetpoint2.store(true, std::memory_order_release);
 
 	// Jump to the monitoring-only sequence
-	topLevelFsmPlaceOrder(single_order_code::InquiryST, 0, top_level_fsm_states::CheckingStatus);
+	topLevelFsmPlaceOrder(single_order_code::INQUIRY_ST, 0, top_level_fsm_states::CHECKING_STATUS);
 }

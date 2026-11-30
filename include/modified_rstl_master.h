@@ -13,32 +13,32 @@
 //=================================================================================================
 
 enum class rstl_master_fsm_state {
-	Uninitialized,
-	IdleAndSend,
-	WaitForResponse,
-	Receive,
-	Noise,
-	CriticalError, // the application should be terminated
+	UNINITIALIZED,
+	IDLE_AND_SEND,
+	WAIT_FOR_RESPONSE,
+	RECEIVE,
+	NOISE,
+	CRITICAL_ERROR, // the application should be terminated
 };
 
 enum class single_order_code : uint8_t {
-	NoOrder = 0,
-	InquiryPower = 1,   // ?POWER
-	SetPower = 2,       // POWER0, POWER1
-	InquiryZ = 3,       // ?Z
-	SetZ = 4,           // Z0, Z1
-	InquiryPC = 5,      // ?PC
-	SetPC = 6,          // PC 0, PC 1, PC -1, PC 3.2, PC -4.5
-	InquiryST = 7,      // ST
-	InquiryVersion = 8, // VERSION
-	ResetErrors = 9     // RE
+	NO_ORDER = 0,
+	INQUIRY_POWER = 1,   // ?POWER
+	SET_POWER = 2,       // POWER0, POWER1
+	INQUIRY_Z = 3,       // ?Z
+	SET_Z = 4,           // Z0, Z1
+	INQUIRY_PC = 5,      // ?PC
+	SET_PC = 6,          // PC 0, PC 1, PC -1, PC 3.2, PC -4.5
+	INQUIRY_ST = 7,      // ST
+	INQUIRY_VERSION = 8, // VERSION
+	RESET_ERRORS = 9     // RE
 };
 
-enum class order_processing_state { NotReady, Ready, Placed, InProgress };
+enum class order_processing_state { NOT_READY, READY, PLACED, IN_PROGRESS };
 
 class order_with_argument {
   public:
-	single_order_code OrderCode = single_order_code::NoOrder;
+	single_order_code OrderCode = single_order_code::NO_ORDER;
 	int16_t Argument = 0;
 	order_with_argument() = default;
 };
