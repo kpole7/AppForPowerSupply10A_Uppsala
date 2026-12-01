@@ -93,6 +93,7 @@ static void inescapablePauseThenCommandAndJump(uint16_t PauseTicksMax, single_or
                                                top_level_fsm_states NextState);
 static void topLevelFsmTakeUpNewOrder();
 
+static void topLevelFsmUninitialized();
 static void topLevelFsmRestBreakState();
 static void topLevelFsmPowerOnSummaryState();
 static void topLevelFsmPowerOffSummaryState();
@@ -124,8 +125,7 @@ void topLevelFsmTick(bool TerminationSignal) {
 		// Initialization states
 
 	case top_level_fsm_states::UNINITIALIZED:
-		topLevelCommonCommand(top_level_fsm_states::OPTIONAL_INITIAL_PAUSE, single_order_code::INQUIRY_VERSION, 0,
-		                      top_level_fsm_states::GETTING_VERSION);
+		topLevelFsmUninitialized();
 		break;
 
 	case top_level_fsm_states::GETTING_VERSION:
@@ -417,6 +417,11 @@ static void topLevelFsmTakeUpNewOrder() {
 		CommandToBeSentSetpoint2.store(false, std::memory_order_release);
 		return;
 	}
+}
+
+static void topLevelFsmUninitialized() {
+	assert(getOrderProcessingState() == order_processing_state::READY);
+	topLevelFsmPlaceOrder(single_order_code::INQUIRY_VERSION, 0, top_level_fsm_states::GETTING_VERSION);
 }
 
 static void topLevelFsmRestBreakState() {

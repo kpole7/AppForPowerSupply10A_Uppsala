@@ -11,7 +11,8 @@ void usartMasterDebuggingInitialize();
 
 void usartMasterDebuggingTick(int PressedKey);
 
-void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState, const char *UserEventName);
+void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState,
+                       order_processing_state OrderProcessingState, const char *UserEventName);
 
 void printTopLevelChanges(uint8_t StateIndex1, uint8_t StateIndex2);
 

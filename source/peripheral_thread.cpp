@@ -103,7 +103,7 @@ static void peripheralThreadHandler() {
 
 	std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
-#if 1 // just for debugging purposes
+#if 0 // just for debugging purposes
 	std::cout << "Starting peripheral thread" << '\n';
 #endif
 	debugPeripheralsInitializations();

@@ -210,9 +210,6 @@ bool modified_rstl_master::fsmTick(bool TerminationSignal) {
 		// Wait for termination
 		break;
 	}
-#if 0 // show low-level USART state for debugging purposes
-	printStateChanges(LowLevelUsartPtr, CurrentState, nullptr);
-#endif
 	switch (CurrentState) {
 	case rstl_master_fsm_state::IDLE_AND_SEND:
 	case rstl_master_fsm_state::NOISE:
@@ -229,6 +226,10 @@ bool modified_rstl_master::fsmTick(bool TerminationSignal) {
 	default:
 		break;
 	}
+
+#if 0 // show low-level USART state for debugging purposes
+	printStateChanges(LowLevelUsartPtr, CurrentState, OrderProcessingState, nullptr);
+#endif
 
 	return true;
 }
@@ -267,6 +268,14 @@ void modified_rstl_master::fsmTickIdleAndSend() {
 		CurrentState = rstl_master_fsm_state::CRITICAL_ERROR;
 		return;
 	}
+#if 0 // show SendingBuffer for debugging purposes
+	if (!CommandInTextFormat.empty()) {
+		std::cout << "  SendingBuffer: ";
+		printAllCharacters(CommandInTextFormat.c_str());
+		std::cout << '\n';
+	}
+#endif
+
 	if (Silence) {
 		if (!CommandInTextFormat.empty()) {
 			// The current command has been copied and is now being sent
@@ -406,10 +415,8 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 	const char *ReceivingBuffer = LowLevelUsartPtr->getReceivingBuffer();
 	assert(ReceivingBuffer != nullptr);
 
-#if 0 // show SendingBuffer for debugging purposes
-	std::cout << "  SendingBuffer: ";
-	printAllCharacters(SendingBuffer);
-	std::cout << "ReceivingBuffer: ";
+#if 0 // show ReceivingBuffer for debugging purposes
+	std::cout << "  ReceivingBuffer: ";
 	printAllCharacters(ReceivingBuffer);
 	std::cout << '\n';
 #endif

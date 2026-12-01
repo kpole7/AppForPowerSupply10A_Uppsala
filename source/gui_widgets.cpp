@@ -608,7 +608,7 @@ void initializeGraphicWidgets() {
 	int UsableHeight = MAIN_WINDOW_HEIGHT - MAIN_MENU_HEIGHT - STATUS_BAR_HEIGHT;
 	int SecondHeight = (100 * UsableHeight) / (FirstToSecondHeightPercentageRatio + 200);
 	int FirstHeight = UsableHeight - SecondHeight - SecondHeight;
-#if 0
+#if 0 // show heights of sections in the GUI layout
 	std::cout << "Heights: " << FirstHeight << ", " << SecondHeight << ", " << SecondHeight << '\n';
 #endif
 	PowerContactorGroupPtr = new power_contactor_group(0, MAIN_MENU_HEIGHT, MAIN_WINDOW_WIDTH, FirstHeight);
@@ -748,13 +748,13 @@ void refreshGuiOnCriticalError() {
 
 	usart_low_level_error CurrentUsartError = atomic_load_explicit(&ReceivedUsartErrorCode, std::memory_order_acquire);
 
-	std::string ErrorMessage = "Błąd krytyczny\n\n(";
+	std::string ErrorMessage = "Błąd krytyczny\n\n(USART: ";
 	if (static_cast<size_t>(CurrentUsartError) < USART_FAILURE_TEXTS_COUNT) {
 		ErrorMessage += UsartFailureTextsPtr[static_cast<size_t>(CurrentUsartError)];
 		ErrorMessage += ")\n\nZamknij aplikację\n";
 	}
 	else {
-		ErrorMessage += "Nieznany błąd USART";
+		ErrorMessage += "Nieznany błąd)";
 	}
 	FailureMessagePtr->copy_label(ErrorMessage.c_str());
 	FailureMessagePtr->redraw();

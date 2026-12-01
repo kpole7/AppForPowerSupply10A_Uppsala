@@ -73,6 +73,8 @@ char UsartLowLevelStateTexts[4][15] = {"Uninitialized", "Open", "Error"};
 char RstlMasterFsmStateTexts[6][16] = {"Uninitialized", "IdleAndSend", "WaitForResponse",
                                        "Receive",       "Noise",       "CriticalError"};
 
+char OrderProcessingStateTexts[5][21] = {"NotReady", "Ready", "Placed", "InProgress", "Completed"};
+
 char SingleCommandFsmStateTexts[10][21] = {
     "Uninitialized", "Closed", "Idle", "WaitingForResponse", "Receiving", "CriticalError", "NonCriticalError"};
 
@@ -135,18 +137,21 @@ void usartMasterDebuggingTick(int PressedKey) {
 
 /// @callgraph
 /// @callergraph
-void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState, const char *UserEventName) {
+void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState,
+                       order_processing_state OrderProcessingState, const char *UserEventName) {
 	if (nullptr == UsartPtr) {
 		return;
 	}
 	static usart_low_level_state LastState = usart_low_level_state::UNINITIALIZED;
 	static usart_low_level_error LastErrorCode = usart_low_level_error::NO_ERROR;
 	static rstl_master_fsm_state LastFsmState = rstl_master_fsm_state::UNINITIALIZED;
+	static order_processing_state LastOrderProcessingState = order_processing_state::NOT_READY;
 	bool StateChanged = (LastState != UsartPtr->getState());
 	bool ErrorChanged = (LastErrorCode != UsartPtr->getErrorCode());
 	bool FsmStateChanged = (LastFsmState != FsmState);
+	bool OrderProcessingChanged = (LastOrderProcessingState != OrderProcessingState);
 	bool UserEventOccurred = (nullptr != UserEventName);
-	bool AnyChange = (StateChanged || ErrorChanged || FsmStateChanged || UserEventOccurred);
+	bool AnyChange = (StateChanged || ErrorChanged || FsmStateChanged || UserEventOccurred || OrderProcessingChanged);
 
 	if (AnyChange) {
 		auto TimeNow = std::chrono::high_resolution_clock::now();
@@ -182,6 +187,16 @@ void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState
 			std::cout << "FSM state [[" << SingleCommandFsmStateTexts[static_cast<int>(LastFsmState)] << "]]";
 		}
 	}
+	if (OrderProcessingChanged) {
+		std::cout << "  Order [" << OrderProcessingStateTexts[static_cast<int>(LastOrderProcessingState)] << "] -> ["
+		          << OrderProcessingStateTexts[static_cast<int>(OrderProcessingState)] << "]";
+	}
+	else {
+		if (AnyChange) {
+			std::cout << "Order [[" << OrderProcessingStateTexts[static_cast<int>(LastOrderProcessingState)] << "]]";
+		}
+	}
+
 	if (UserEventOccurred) {
 		std::cout << "  (" << UserEventName << ')';
 	}
@@ -193,6 +208,7 @@ void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState
 	LastState = UsartPtr->getState();
 	LastErrorCode = UsartPtr->getErrorCode();
 	LastFsmState = FsmState;
+	LastOrderProcessingState = OrderProcessingState;
 }
 
 void printTopLevelChanges(uint8_t StateIndex1, uint8_t StateIndex2) {
