@@ -210,16 +210,20 @@ power_contactor_group::power_contactor_group(int X, int Y, int W, int H) : Fl_Gr
 	TitlePtr->labelcolor(FL_BLACK);
 	TitlePtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
 
-	IndicatorPtr = new power_indicator(X + 60, Y + H / 3, 46, 46);
+	IndicatorPtr = new power_indicator(X + 100 - 46 / 2, Y + H / 3, 46, 46);
 
-	ControlButtonPtr = new Fl_Button(X + 180, Y + H / 3 + H / 29, 90, 34, "");
-	ControlButtonPtr->callback(powerButtonCallback);
-
-	StateDescriptionPtr = new Fl_Box(X, Y + 2 * (H / 3) + H / 15, (W * 9) / 20, 20, "");
+	StateDescriptionPtr = new Fl_Box(X + 100 - 150 / 2, Y + 2 * (H / 3) + H / 15, 150, 20, "");
 	StateDescriptionPtr->labelfont(FL_HELVETICA);
 	StateDescriptionPtr->labelsize(12);
 	StateDescriptionPtr->labelcolor(FL_BLACK);
 	StateDescriptionPtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+#if 0 // show state description box for debugging purposes
+	StateDescriptionPtr->box(FL_FLAT_BOX);
+	StateDescriptionPtr->color(FL_GRAY);
+#endif
+
+	ControlButtonPtr = new Fl_Button(X + 180, Y + H / 3 + H / 29, 90, 34, "");
+	ControlButtonPtr->callback(powerButtonCallback);
 
 	ServiceInformationPtr = new Fl_Box(X + (3 * W) / 4, Y + 22, W / 4 - 1, H - 26, "");
 	ServiceInformationPtr->hide();
@@ -794,8 +798,9 @@ void refreshGui(void *Data) {
 	    atomic_load_explicit(&ReceivedTotalCommunicationQuality, std::memory_order_acquire);
 	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
 		static std::string ServiceInformationString;
-		ServiceInformationString = "Transmisja: " + std::to_string(CommunicationQualityPercentage) + "%\n(" +
-		                           std::to_string(CommunicationQualityTotalPercentage) + "% ogółem)";
+		ServiceInformationString = "Transmisja\n";
+		ServiceInformationString += "bieżąca: " + std::to_string(CommunicationQualityPercentage) + "%\n";
+		ServiceInformationString += "ogółem: " + std::to_string(CommunicationQualityTotalPercentage) + "%\n";
 		ServiceInformationPtr->label(ServiceInformationString.c_str());
 		ServiceInformationPtr->show();
 	}

@@ -26,6 +26,7 @@
 
 #include "gui_widgets.h"
 #include "multithread_resources.h"
+#include "compilation_time.h"
 
 //=================================================================================================
 // Definitions of types
@@ -264,7 +265,7 @@ static initialization_failure_codes determineApplicationPath(char *Argv0) {
         	std::cout << "PATH_MAX= " << PATH_MAX << '\n';
 #endif
 			std::cout << " Katalog programu: " << ThisApplicationDirectory << '\n'
-			          << " Data kompilacji: " << __DATE__ << " " << __TIME__ << '\n';
+			          << " Data kompilacji: " << CompilationTime << '\n';
 		}
 	}
 	else {

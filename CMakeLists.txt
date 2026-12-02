@@ -22,6 +22,7 @@ add_executable(AppForPowerSupply10A_Uppsala
   source/settings_file.cpp
   source/top_level_fsm.cpp
   source/communication_quality.cpp
+  source/compilation_time.cpp
 )
 
 
