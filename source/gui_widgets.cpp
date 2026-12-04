@@ -3,6 +3,8 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -12,6 +14,7 @@
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Double_Window.H> // to eliminate flickering
 #include <FL/Fl_Group.H>
+#include <FL/Fl_Input.H>
 #include <FL/Fl_PNG_Image.H>
 #include <FL/Fl_Text_Display.H>
 #include <FL/Fl_Widget.H>
@@ -29,6 +32,31 @@
 #define COMMUNICATION_QUALITY_THRESHOLD 60
 
 #define SEPARATOR_COLOR 0x2A
+
+//=================================================================================================
+// Custom Setpoint Input Widget
+//=================================================================================================
+
+/// A text input widget for editing setpoint values with validation.
+/// Displays decimal format (e.g., "-4.56") representing hundredths (e.g., -456).
+/// Background turns yellow on invalid input, white on valid input.
+class setpoint_input_widget : public Fl_Input {
+  private:
+	uint8_t SetpointNumber;
+	int16_t LastValidValue;
+	std::string LastValidText;
+
+	static bool isValidNumber(const char *Text, double &OutValue);
+	static void inputChangeCallback(Fl_Widget *Widget, void *Data);
+	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
+
+  public:
+	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
+	void updateDisplay();
+	int handle(int Event) override;
+
+	friend class setpoint_adjustment_group;
+};
 
 //=================================================================================================
 // Widgets
@@ -104,6 +132,7 @@ class setpoint_adjustment_group : public Fl_Group {
 	Fl_Box *ValueDescriptionPtr;
 	Fl_Box *ValueDisplayPtr;
 	Fl_Box *UnitLabel2;
+	setpoint_input_widget *InputWidgetPtr;
 	Fl_Button *Button_Plus1Ptr;
 	Fl_Button *Button_Plus01Ptr;
 	Fl_Button *Button_Minus01Ptr;
@@ -199,6 +228,137 @@ static void buttonMinusOneCallback(Fl_Widget *Widget, void *Data);
 //=================================================================================================
 // Function definitions
 //=================================================================================================
+
+//.................................................................................................
+// The implementation of the setpoint_input_widget class
+//.................................................................................................
+
+bool setpoint_input_widget::isValidNumber(const char *Text, double &OutValue) {
+	if (Text == nullptr || Text[0] == '\0') {
+		return false;
+	}
+
+	char *EndPtr = nullptr;
+	double Value = std::strtod(Text, &EndPtr);
+
+	// Check if the entire string was successfully parsed
+	if (EndPtr == Text || *EndPtr != '\0') {
+		return false;
+	}
+
+	// Check if value is in valid range: -10.00 to 10.00
+	if (Value < -10.0 || Value > 10.0) {
+		return false;
+	}
+
+	OutValue = Value;
+	return true;
+}
+
+void setpoint_input_widget::inputChangeCallback(Fl_Widget *Widget, void *Data) {
+	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
+	(void)Data;
+
+	double Value;
+	bool IsValid = isValidNumber(pThis->value(), Value);
+
+	if (IsValid) {
+		pThis->color(FL_WHITE);
+	}
+	else {
+		pThis->color(fl_rgb_color(0xFF, 0xFF, 0x00)); // Yellow
+	}
+	pThis->redraw();
+}
+
+void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
+	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
+	(void)Data;
+
+	double Value;
+	bool IsValid = isValidNumber(pThis->value(), Value);
+
+	if (IsValid) {
+		// Convert to integer (hundredths)
+		int16_t NewSetpoint = static_cast<int16_t>(Value * 100.0);
+
+		// Store the valid value for potential restore
+		pThis->LastValidValue = NewSetpoint;
+		pThis->LastValidText = pThis->value();
+
+		// Execute action similar to exportNewSetpoint but without multiclick handling
+		if (pThis->SetpointNumber == 1) {
+			trimToLimits(NewSetpoint);
+			atomic_store_explicit(&ValueToBeSentSetpoint1, NewSetpoint, std::memory_order_release);
+			atomic_store_explicit(&CommandToBeSentSetpoint1, true, std::memory_order_release);
+			atomic_store_explicit(&IsFreshReceivedSetpoint1, false, std::memory_order_release);
+		}
+		else {
+			trimToLimits(NewSetpoint);
+			atomic_store_explicit(&ValueToBeSentSetpoint2, NewSetpoint, std::memory_order_release);
+			atomic_store_explicit(&CommandToBeSentSetpoint2, true, std::memory_order_release);
+			atomic_store_explicit(&IsFreshReceivedSetpoint2, false, std::memory_order_release);
+		}
+
+		pThis->color(FL_WHITE);
+		pThis->redraw();
+	}
+	else {
+		// Invalid input: restore previous text
+		pThis->value(pThis->LastValidText.c_str());
+		pThis->color(FL_WHITE);
+		pThis->redraw();
+	}
+}
+
+setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum)
+    : Fl_Input(X, Y, W, H), SetpointNumber(SetpointNum), LastValidValue(0), LastValidText("0.00") {
+	box(FL_DOWN_BOX);
+	textfont(FL_COURIER_BOLD);
+	textsize(14);
+	textcolor(FL_BLACK);
+	color(FL_WHITE);
+
+	when(FL_WHEN_CHANGED | FL_WHEN_ENTER_KEY);
+	callback(inputChangeCallback);
+
+	updateDisplay();
+}
+
+int setpoint_input_widget::handle(int Event) {
+
+	std::cout << "Event: " << static_cast<int>(Event) << 
+		"  Event key: " << std::hex << static_cast<int>(Fl::event_key()) << std::dec <<
+		"  Instance: " << static_cast<int>(SetpointNumber) << '\n';
+
+	if (Event == FL_KEYDOWN) {
+		if (Fl::event_key() == FL_Enter) {
+			inputEnterCallback(this, nullptr);
+			return 1;
+		}
+	}
+	return Fl_Input::handle(Event);
+}
+
+void setpoint_input_widget::updateDisplay() {
+	static char Buffer[16];
+
+	int16_t CurrentValue;
+	if (SetpointNumber == 1) {
+		CurrentValue = atomic_load_explicit(&ReceivedSetpoint1, std::memory_order_acquire);
+	}
+	else {
+		CurrentValue = atomic_load_explicit(&ReceivedSetpoint2, std::memory_order_acquire);
+	}
+
+	LastValidValue = CurrentValue;
+	double DisplayValue = static_cast<double>(CurrentValue) / 100.0;
+	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue);
+	LastValidText = Buffer;
+	value(Buffer);
+	color(FL_WHITE);
+	redraw();
+}
 
 //.................................................................................................
 // The implementation of the power_contactor_group class
@@ -328,12 +488,15 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	TitlePtr->color(COLOR_BACKGROUND);
 	TitlePtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
 
-	SetpointDescriptionPtr = new Fl_Box(X + 10, Y + 51, 85, 34, "Wartość\nodczytana");
+	SetpointDescriptionPtr = new Fl_Box(X + 10, Y + 51, 85, 34, "Wartość\nzadana");
 	SetpointDescriptionPtr->box(FL_NO_BOX);
 	SetpointDescriptionPtr->labelfont(FL_HELVETICA);
 	SetpointDescriptionPtr->labelsize(12);
 	SetpointDescriptionPtr->labelcolor(FL_BLACK);
 	SetpointDescriptionPtr->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
+
+	// Input widget for direct setpoint editing (placed above ValueDescriptionPtr)
+	InputWidgetPtr = new setpoint_input_widget(X + 100, Y + 51, ValueDisplayWidth, 34, SetpointNumber);
 
 	ValueDescriptionPtr = new Fl_Box(X + 10, Y + 95, 85, 34, "Wartość\nodczytana");
 	ValueDescriptionPtr->box(FL_NO_BOX);
@@ -399,6 +562,7 @@ void setpoint_adjustment_group::activateButtons() {
 	Button_Plus01Ptr->activate();
 	Button_Minus01Ptr->activate();
 	Button_Minus1Ptr->activate();
+	InputWidgetPtr->activate();
 }
 
 void setpoint_adjustment_group::deactivateButtons() {
@@ -406,6 +570,7 @@ void setpoint_adjustment_group::deactivateButtons() {
 	Button_Plus01Ptr->deactivate();
 	Button_Minus01Ptr->deactivate();
 	Button_Minus1Ptr->deactivate();
+	InputWidgetPtr->deactivate();
 }
 
 void setpoint_adjustment_group::setTitle(const char *Title) {
