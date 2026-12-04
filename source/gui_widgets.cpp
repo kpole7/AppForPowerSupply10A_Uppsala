@@ -97,9 +97,13 @@ class setpoint_adjustment_group : public Fl_Group {
   private:
 	uint8_t SetpointNumber;
 	Fl_Box *SeparatorPtr;
-	Fl_Box *ValueDisplayPtr;
-	Fl_Box *UnitLabel;
 	Fl_Box *TitlePtr;
+	Fl_Box *SetpointDescriptionPtr;
+
+	Fl_Box *UnitLabel1;
+	Fl_Box *ValueDescriptionPtr;
+	Fl_Box *ValueDisplayPtr;
+	Fl_Box *UnitLabel2;
 	Fl_Button *Button_Plus1Ptr;
 	Fl_Button *Button_Plus01Ptr;
 	Fl_Button *Button_Minus01Ptr;
@@ -324,24 +328,43 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	TitlePtr->color(COLOR_BACKGROUND);
 	TitlePtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
 
+	SetpointDescriptionPtr = new Fl_Box(X + 10, Y + 51, 85, 34, "Wartość\nodczytana");
+	SetpointDescriptionPtr->box(FL_NO_BOX);
+	SetpointDescriptionPtr->labelfont(FL_HELVETICA);
+	SetpointDescriptionPtr->labelsize(12);
+	SetpointDescriptionPtr->labelcolor(FL_BLACK);
+	SetpointDescriptionPtr->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
+
+	ValueDescriptionPtr = new Fl_Box(X + 10, Y + 95, 85, 34, "Wartość\nodczytana");
+	ValueDescriptionPtr->box(FL_NO_BOX);
+	ValueDescriptionPtr->labelfont(FL_HELVETICA);
+	ValueDescriptionPtr->labelsize(12);
+	ValueDescriptionPtr->labelcolor(FL_BLACK);
+	ValueDescriptionPtr->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
+
 	// Left side: value display box
-	ValueDisplayPtr = new Fl_Box(X + 40, Y + (H - 40) / 2 + TitleSpace - 20, ValueDisplayWidth, 40);
+	ValueDisplayPtr = new Fl_Box(X + 100, Y + 95, ValueDisplayWidth, 34, "");
 	ValueDisplayPtr->box(FL_DOWN_BOX);
 	ValueDisplayPtr->labelfont(FL_COURIER_BOLD);
-	ValueDisplayPtr->labelsize(26);
+	ValueDisplayPtr->labelsize(22);
 	ValueDisplayPtr->labelcolor(FL_BLACK);
 	ValueDisplayPtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
 
-	// Label "A" (Amperes) next to the value
-	UnitLabel =
-	    new Fl_Box(X + 40 + ValueDisplayWidth + 5, Y + (H - 20) / 2 + TitleSpace - 20, AmpereLabelWidth, 20, "A");
-	UnitLabel->labelfont(FL_COURIER);
-	UnitLabel->labelsize(26);
-	UnitLabel->labelcolor(FL_BLACK);
-	UnitLabel->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+	// Label "A" (Amperes)
+	UnitLabel1 = new Fl_Box(X + 40 + ValueDisplayWidth + 65, Y + 57, AmpereLabelWidth, 20, "A");
+	UnitLabel1->labelfont(FL_COURIER);
+	UnitLabel1->labelsize(22);
+	UnitLabel1->labelcolor(FL_BLACK);
+	UnitLabel1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
-	// Center: buttons arranged vertically
-	int ButtonGroupStartX = X + 40 + ValueDisplayWidth + AmpereLabelWidth + 70;
+	UnitLabel2 = new Fl_Box(X + 40 + ValueDisplayWidth + 65, Y + 101, AmpereLabelWidth, 20, "A");
+	UnitLabel2->labelfont(FL_COURIER);
+	UnitLabel2->labelsize(22);
+	UnitLabel2->labelcolor(FL_BLACK);
+	UnitLabel2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+
+	// buttons arranged vertically
+	int ButtonGroupStartX = X + 40 + ValueDisplayWidth + AmpereLabelWidth + 100;
 	int ButtonGroupStartY = Y + VerticalCenterPadding + TitleSpace;
 
 	Button_Plus1Ptr = new Fl_Button(ButtonGroupStartX, ButtonGroupStartY, ButtonWidth, ButtonHeight, "+1");
@@ -794,10 +817,9 @@ void refreshGui(void *Data) {
 	assert(ServiceInformationPtr != nullptr);
 
 	uint8_t CommunicationQualityPercentage =
-		atomic_load_explicit(&ReceivedCommunicationQuality, std::memory_order_acquire);
+	    atomic_load_explicit(&ReceivedCommunicationQuality, std::memory_order_acquire);
 	uint8_t CommunicationQualityTotalPercentage =
-		atomic_load_explicit(&ReceivedTotalCommunicationQuality, std::memory_order_acquire);
-
+	    atomic_load_explicit(&ReceivedTotalCommunicationQuality, std::memory_order_acquire);
 
 	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
 		static char LocalVersionString[sizeof(ReceivedVersionString)];
@@ -838,21 +860,21 @@ void refreshGui(void *Data) {
 		ServiceInformationString += VersionString_temp + '\n';
 
 		static std::string StatusStringInMemory;
-		if(strlen(LocalStatusString) > 30) {
-			// split the status string 
+		if (strlen(LocalStatusString) > 30) {
+			// split the status string
 			// (for example: "sig2 LH LH LH LH i2c 0 0 uart 2 fsm 0" -> "Status: LH LH LH LH", "i2c 0 0 uart 2 fsm 0")
 			//                          111111111122222222223333333
 			//                0123456789012345678901234567890123456
 			LocalStatusString[16] = '\0';
-			std::string StatusString_temp1(LocalStatusString+5, strlen(LocalStatusString+5));
-			std::string StatusString_temp2(LocalStatusString+17, strlen(LocalStatusString+17));
+			std::string StatusString_temp1(LocalStatusString + 5, strlen(LocalStatusString + 5));
+			std::string StatusString_temp2(LocalStatusString + 17, strlen(LocalStatusString + 17));
 
 			StatusStringInMemory = "Status: " + StatusString_temp1 + '\n';
 			StatusStringInMemory += StatusString_temp2;
 		}
 		ServiceInformationString += StatusStringInMemory;
 
-#if 0 // show ServiceInformationString for debugging purposes
+#if 0  // show ServiceInformationString for debugging purposes
 		static char OldLocalVersionString[sizeof(ReceivedVersionString)];
 		if (strcmp(OldLocalVersionString, LocalVersionString) != 0) {
 			strncpy(OldLocalVersionString, LocalVersionString, sizeof(OldLocalVersionString));
