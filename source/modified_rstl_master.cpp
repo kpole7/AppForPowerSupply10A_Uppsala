@@ -40,6 +40,13 @@ enum class external_device_states : uint8_t {
 };
 
 //=================================================================================================
+// Global variables
+//=================================================================================================
+
+bool SetFlagIsFreshReceivedVersionString;
+bool SetFlagIsFreshReceivedStatusString;
+
+//=================================================================================================
 // Local constants and variables
 //=================================================================================================
 
@@ -57,8 +64,6 @@ static const uint8_t ResponseLengthLimits[] = {
     38, // INQUIRY_VERSION
     23, // RESET_ERRORS
 };
-
-static rstl_callback_function RstlCallback = nullptr;
 
 static modified_rstl_master_ptr RstlMasterInstancePtr = nullptr;
 
@@ -249,10 +254,7 @@ void modified_rstl_master::fsmTickUninitialized() {
 			}
 		}
 		assert(usart_low_level_state::OPEN == LowLevelUsartPtr->getState());
-		if (RstlCallback != nullptr) {
-			// The FSM can operate normally because the USART port is open and the callback is set
-			CurrentState = rstl_master_fsm_state::IDLE_AND_SEND;
-		}
+		CurrentState = rstl_master_fsm_state::IDLE_AND_SEND;
 	}
 }
 
@@ -349,8 +351,6 @@ void modified_rstl_master::fsmTickReceive() {
 			return;
 		}
 
-		// Call the registered callback function
-		(*RstlCallback)(IsResponseSyntaxCorrect, ValueReturned, ReceivingBuffer, EssentialLength);
 		CurrentState = rstl_master_fsm_state::IDLE_AND_SEND; // the command-response cycle successfully completed
 		IsResentTransmissionSuccessful = true;
 		return;
@@ -487,7 +487,25 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 			return false;
 		}
-		EssentialResponseStart = 9;
+		EssentialResponseStart = 5;
+
+		assert(EssentialResponseLength < static_cast<uint8_t>(sizeof(ReceivedVersionString) - 1));
+		bool IsNotEqual = (0 != strncmp(ReceivingBuffer + EssentialResponseStart, ReceivedVersionString,
+		                                EssentialResponseLength - EssentialResponseStart));
+		if (IsNotEqual && !IsFreshReceivedVersionString.load(std::memory_order_acquire) &&
+		    !SetFlagIsFreshReceivedVersionString) {
+			memcpy(ReceivedVersionString, ReceivingBuffer + EssentialResponseStart,
+			       EssentialResponseLength - EssentialResponseStart);
+			ReceivedVersionString[EssentialResponseLength - EssentialResponseStart] = '\0';
+
+#if 0 // show part of ReceivingBuffer for debugging purposes
+			std::cout << "Version essentials: [";
+			printAllCharacters(ReceivingBuffer);
+			std::cout << "]  [" << ReceivedVersionString << "] flag: " << IsFreshReceivedVersionString.load() << "\n";
+#endif
+
+			SetFlagIsFreshReceivedVersionString = true;
+		}
 	} break;
 
 	case single_order_code::INQUIRY_ST: {
@@ -500,6 +518,22 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 		main_power_state ExternalDeviceSimplifiedState =
 		    convertToExternalDeviceSimplifiedState(ValueReturnedInResponse);
 		ReceivedValueInResponse = static_cast<int16_t>(ExternalDeviceSimplifiedState);
+
+		assert(EssentialResponseLength < static_cast<uint8_t>(sizeof(ReceivedStatusString) - 1));
+		bool IsNotEqual = (0 != strncmp(ReceivingBuffer, ReceivedStatusString, EssentialResponseLength));
+		if (IsNotEqual) {
+			memcpy(ReceivedStatusString, ReceivingBuffer, EssentialResponseLength);
+			ReceivedStatusString[EssentialResponseLength] = '\0';
+
+#if 0 // show part of ReceivingBuffer for debugging purposes
+			std::cout << "Status essentials: [";
+			printAllCharacters(ReceivingBuffer);
+			std::cout << "]  [" << ReceivedStatusString
+			          << "] flag: " << IsFreshReceivedStatusString.load(std::memory_order_acquire) << "\n";
+#endif
+
+			SetFlagIsFreshReceivedStatusString = true;
+		}
 	} break;
 
 	case single_order_code::INQUIRY_PC: {
@@ -690,15 +724,6 @@ static bool parseInquiryPC(const char *BufferUnderTest, int16_t &ValueReturnedIn
 //=================================================================================================
 // Definitions of public functions
 //=================================================================================================
-
-/// @brief Registers a callback function for handling RSTL commands.
-/// @param Callback The callback function to be registered.
-/// @note This function can be called only once to register the callback.
-void registerRstlCallback(rstl_callback_function Callback) {
-	assert(nullptr == RstlCallback);
-	assert(nullptr != Callback);
-	RstlCallback = Callback;
-}
 
 usart_low_level_error initializeRstlMaster() {
 	assert(nullptr == RstlMasterInstancePtr); // Ensure no previous instance exists

@@ -107,7 +107,6 @@ static void peripheralThreadHandler() {
 	std::cout << "Starting peripheral thread" << '\n';
 #endif
 	debugPeripheralsInitializations();
-	usartMasterDebuggingInitialize();
 	initializeRstlMaster();
 	initializeTopLevelFsm();
 
@@ -141,6 +140,15 @@ static void peripheralThreadHandler() {
 		ContinuePeripheralsLoop |= debuggingToolsTick(TerminationSignal);
 
 		ContinuePeripheralsLoop |= rstlMasterTick(TerminationSignal);
+
+		if (SetFlagIsFreshReceivedVersionString) {
+			SetFlagIsFreshReceivedVersionString = false;
+			IsFreshReceivedVersionString.store(true, std::memory_order_release);
+		}
+		if (SetFlagIsFreshReceivedStatusString) {
+			SetFlagIsFreshReceivedStatusString = false;
+			IsFreshReceivedStatusString.store(true, std::memory_order_release);
+		}
 
 		topLevelFsmTick(TerminationSignal);
 

@@ -45,29 +45,6 @@ static const order_with_argument MyOrders[26] = {
     {single_order_code::SET_PC, -1000}       // z
 };
 
-void printResults(bool IsResponseSuccessful, int16_t ValueReturnedInResponse, const char *EssentialResponsePtr,
-                  uint8_t EssentialResponseLength) {
-#if 0 // show USART master response results for debugging purposes
-	std::cout << "Response success: " << (IsResponseSuccessful ? "Yes" : "No") << " ";
-	std::cout << "Value returned in response: " << ValueReturnedInResponse;
-	if (nullptr != EssentialResponsePtr) {
-		std::cout << "    Essential response: [";
-		for (uint8_t i = 0; i < EssentialResponseLength; ++i) {
-			std::cout << EssentialResponsePtr[i];
-		}
-		std::cout << "]";
-	}
-	std::cout << "\n";
-#else
-	(void)IsResponseSuccessful;
-	(void)ValueReturnedInResponse;
-	(void)EssentialResponsePtr;
-	(void)EssentialResponseLength;
-#endif
-}
-
-void usartMasterDebuggingInitialize() { registerRstlCallback(printResults); }
-
 char UsartLowLevelStateTexts[4][15] = {"Uninitialized", "Open", "Error"};
 
 char RstlMasterFsmStateTexts[6][16] = {"Uninitialized", "IdleAndSend", "WaitForResponse",

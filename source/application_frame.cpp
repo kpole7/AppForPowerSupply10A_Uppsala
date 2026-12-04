@@ -24,9 +24,9 @@
 #include <FL/Fl_Window.H>
 #include <FL/fl_ask.H>
 
+#include "compilation_time.h"
 #include "gui_widgets.h"
 #include "multithread_resources.h"
-#include "compilation_time.h"
 
 //=================================================================================================
 // Definitions of types

@@ -7,8 +7,6 @@
 #include "modified_rstl_master.h"
 #include <cstdint>
 
-void usartMasterDebuggingInitialize();
-
 void usartMasterDebuggingTick(int PressedKey);
 
 void printStateChanges(low_level_usart *UsartPtr, rstl_master_fsm_state FsmState,

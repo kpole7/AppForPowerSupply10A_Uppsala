@@ -80,6 +80,9 @@ class modified_rstl_master {
 
 typedef modified_rstl_master *modified_rstl_master_ptr;
 
+extern bool SetFlagIsFreshReceivedVersionString;
+extern bool SetFlagIsFreshReceivedStatusString;
+
 //=================================================================================================
 // Prototypes of global functions
 //=================================================================================================
@@ -89,11 +92,6 @@ usart_low_level_error initializeRstlMaster();
 [[nodiscard]] rstl_master_fsm_state getRstlMasterState(usart_low_level_error &ErrorCode);
 
 bool rstlMasterTick(bool TerminationSignal);
-
-typedef void (*rstl_callback_function)(bool IsResponseSuccessful, int16_t ValueReturnedInResponse,
-                                       const char *EssentialResponsePtr, uint8_t EssentialResponseLength);
-
-void registerRstlCallback(rstl_callback_function Callback);
 
 bool placeRstlOrder(const order_with_argument &NewOrder);
 

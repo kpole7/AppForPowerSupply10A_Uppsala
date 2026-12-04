@@ -18,6 +18,7 @@
 #include <FL/Fl_Window.H>
 #include <FL/fl_draw.H>
 
+#include "compilation_time.h"
 #include "gui_widgets.h"
 #include "multithread_resources.h"
 
@@ -225,16 +226,16 @@ power_contactor_group::power_contactor_group(int X, int Y, int W, int H) : Fl_Gr
 	ControlButtonPtr = new Fl_Button(X + 180, Y + H / 3 + H / 29, 90, 34, "");
 	ControlButtonPtr->callback(powerButtonCallback);
 
-	ServiceInformationPtr = new Fl_Box(X + (3 * W) / 4, Y + 22, W / 4 - 1, H - 26, "");
+	ServiceInformationPtr = new Fl_Box(X + (3 * W) / 4, Y + 2, W / 4, H - 3, "");
 	ServiceInformationPtr->hide();
-#if 1 // show service info box for debugging purposes
+#if 0 // show service info box for debugging purposes
 	ServiceInformationPtr->box(FL_FLAT_BOX);
 	ServiceInformationPtr->color(FL_GRAY);
 #endif
-	ServiceInformationPtr->labelfont(FL_COURIER);
+	ServiceInformationPtr->labelfont(FL_HELVETICA);
 	ServiceInformationPtr->labelsize(9);
 	ServiceInformationPtr->labelcolor(FL_BLACK);
-	ServiceInformationPtr->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+	ServiceInformationPtr->align(FL_ALIGN_TOP_LEFT | FL_ALIGN_INSIDE);
 
 	end();
 }
@@ -793,14 +794,75 @@ void refreshGui(void *Data) {
 	assert(ServiceInformationPtr != nullptr);
 
 	uint8_t CommunicationQualityPercentage =
-	    atomic_load_explicit(&ReceivedCommunicationQuality, std::memory_order_acquire);
+		atomic_load_explicit(&ReceivedCommunicationQuality, std::memory_order_acquire);
 	uint8_t CommunicationQualityTotalPercentage =
-	    atomic_load_explicit(&ReceivedTotalCommunicationQuality, std::memory_order_acquire);
+		atomic_load_explicit(&ReceivedTotalCommunicationQuality, std::memory_order_acquire);
+
+
 	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
+		static char LocalVersionString[sizeof(ReceivedVersionString)];
+		static char LocalStatusString[sizeof(ReceivedStatusString)];
+		static bool LocalBuffersInitialized = false;
+		if (!LocalBuffersInitialized) {
+			memset(LocalVersionString, 0, sizeof(LocalVersionString));
+			memset(LocalStatusString, 0, sizeof(LocalStatusString));
+			LocalBuffersInitialized = true;
+		}
+		if (IsFreshReceivedVersionString.load(std::memory_order_acquire)) {
+			strncpy(LocalVersionString, ReceivedVersionString, sizeof(LocalVersionString));
+			LocalVersionString[sizeof(LocalVersionString) - 1] = '\0';
+			IsFreshReceivedVersionString.store(false, std::memory_order_release);
+#if 0 // show LocalVersionString for debugging purposes
+			std::cout << "LocalVersionString: [" << LocalVersionString << "]\n";
+#endif
+		}
+		if (IsFreshReceivedStatusString.load(std::memory_order_acquire)) {
+			strncpy(LocalStatusString, ReceivedStatusString, sizeof(LocalStatusString));
+			LocalStatusString[sizeof(LocalStatusString) - 1] = '\0';
+			IsFreshReceivedStatusString.store(false, std::memory_order_release);
+
+#if 0 // show LocalStatusString for debugging purposes
+			std::cout << "LocalStatusString: [" << LocalStatusString << "]\n";
+#endif
+		}
+
+		std::string VersionString_temp(LocalVersionString, strlen(LocalVersionString));
+
 		static std::string ServiceInformationString;
 		ServiceInformationString = "Transmisja\n";
 		ServiceInformationString += "bieżąca: " + std::to_string(CommunicationQualityPercentage) + "%\n";
 		ServiceInformationString += "ogółem: " + std::to_string(CommunicationQualityTotalPercentage) + "%\n";
+		ServiceInformationString += "Wersja aplikacji:\n";
+		ServiceInformationString += CompilationTime + '\n';
+		ServiceInformationString += "Sterownik:\n";
+		ServiceInformationString += VersionString_temp + '\n';
+
+		static std::string StatusStringInMemory;
+		if(strlen(LocalStatusString) > 30) {
+			// split the status string 
+			// (for example: "sig2 LH LH LH LH i2c 0 0 uart 2 fsm 0" -> "Status: LH LH LH LH", "i2c 0 0 uart 2 fsm 0")
+			//                          111111111122222222223333333
+			//                0123456789012345678901234567890123456
+			LocalStatusString[16] = '\0';
+			std::string StatusString_temp1(LocalStatusString+5, strlen(LocalStatusString+5));
+			std::string StatusString_temp2(LocalStatusString+17, strlen(LocalStatusString+17));
+
+			StatusStringInMemory = "Status: " + StatusString_temp1 + '\n';
+			StatusStringInMemory += StatusString_temp2;
+		}
+		ServiceInformationString += StatusStringInMemory;
+
+#if 0 // show ServiceInformationString for debugging purposes
+		static char OldLocalVersionString[sizeof(ReceivedVersionString)];
+		if (strcmp(OldLocalVersionString, LocalVersionString) != 0) {
+			strncpy(OldLocalVersionString, LocalVersionString, sizeof(OldLocalVersionString));
+			OldLocalVersionString[sizeof(OldLocalVersionString) - 1] = '\0';
+			std::cout << "\nLocalVersionString changed: [" << LocalVersionString << "]\n\n";
+
+			std::cout << "ServiceInformationString: [" << ServiceInformationString << "]\n\n";
+		}
+#endif // show ServiceInformationString for debugging purposes
+
 		ServiceInformationPtr->label(ServiceInformationString.c_str());
 		ServiceInformationPtr->show();
 	}

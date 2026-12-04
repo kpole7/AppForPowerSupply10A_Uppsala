@@ -27,6 +27,12 @@ std::atomic<bool> IsFreshReceivedSetpoint1{false};
 std::atomic<int16_t> ReceivedSetpoint2{0};
 std::atomic<bool> IsFreshReceivedSetpoint2{false};
 
+char ReceivedVersionString[40];
+std::atomic<bool> IsFreshReceivedVersionString{false};
+
+char ReceivedStatusString[50];
+std::atomic<bool> IsFreshReceivedStatusString{false};
+
 std::atomic<bool> CommandToBeSentPowerOn{false};
 std::atomic<bool> CommandToBeSentPowerOff{false};
 

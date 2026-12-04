@@ -15,7 +15,7 @@
 // Preprocessor directives
 //=================================================================================================
 
-#define DEFAULT_STATUS_LEVEL_FOR_GUI 1
+#define DEFAULT_STATUS_LEVEL_FOR_GUI 0
 
 //=================================================================================================
 // Types
@@ -79,6 +79,22 @@ extern std::atomic<int16_t> ReceivedSetpoint2;
 /// @details This variable indicates whether the received setpoint 2 value has been updated since the last change (i.e.,
 /// since “true” was written to CommandToBeSentSetpoint2)
 extern std::atomic<bool> IsFreshReceivedSetpoint2;
+
+/// @brief This variable stores the version string received from the peripheral thread.
+/// @details This variable is to be displayed in the FLTK thread and updated from the peripheral thread.
+extern char ReceivedVersionString[40];
+
+/// @brief This variable indicates whether the received version string has been updated.
+/// @details This variable indicates whether the received version string has been updated since the last change.
+extern std::atomic<bool> IsFreshReceivedVersionString;
+
+/// @brief This variable stores the status string received from the peripheral thread.
+/// @details This variable is to be displayed in the FLTK thread and updated from the peripheral thread.
+extern char ReceivedStatusString[50];
+
+/// @brief This variable indicates whether the received status string has been updated.
+/// @details This variable indicates whether the received status string has been updated since the last change.
+extern std::atomic<bool> IsFreshReceivedStatusString;
 
 // The user demands (information from GUI)
 
