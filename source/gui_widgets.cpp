@@ -49,6 +49,7 @@ class setpoint_input_widget : public Fl_Input {
 	static bool isValidNumber(const char *Text, double &OutValue);
 	static void inputChangeCallback(Fl_Widget *Widget, void *Data);
 	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
+	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
 
   public:
 	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
@@ -271,6 +272,16 @@ void setpoint_input_widget::inputChangeCallback(Fl_Widget *Widget, void *Data) {
 	pThis->redraw();
 }
 
+void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
+	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
+	(void)Data;
+
+	// Restore previous text
+	pThis->value(pThis->LastValidText.c_str());
+	pThis->color(FL_WHITE);
+	pThis->redraw();
+}
+
 void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
 	(void)Data;
@@ -315,7 +326,7 @@ setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t
     : Fl_Input(X, Y, W, H), SetpointNumber(SetpointNum), LastValidValue(0), LastValidText("0.00") {
 	box(FL_DOWN_BOX);
 	textfont(FL_COURIER_BOLD);
-	textsize(14);
+	textsize(22);
 	textcolor(FL_BLACK);
 	color(FL_WHITE);
 
@@ -336,6 +347,16 @@ int setpoint_input_widget::handle(int Event) {
 			inputEnterCallback(this, nullptr);
 			return 1;
 		}
+		// Handle Escape key to restore previous value
+		if (Fl::event_key() == FL_Escape) {
+			inputEscapeCallback(this, nullptr);
+			return 1;
+		}
+	}
+	// Handle unfocus event to restore previous value
+	if (Event == FL_UNFOCUS) {
+			inputEscapeCallback(this, nullptr);
+			return 1;
 	}
 	return Fl_Input::handle(Event);
 }
@@ -463,7 +484,7 @@ static void powerButtonCallback(Fl_Widget *Widget, void *Data) {
 
 setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H, uint8_t SetpointNumber)
     : Fl_Group(X, Y, W, H), SetpointNumber(SetpointNumber) {
-	const int ValueDisplayWidth = 110;
+	const int ValueDisplayWidth = 90;
 	const int AmpereLabelWidth = 25;
 	const int ButtonWidth = 50;
 	const int ButtonHeight = 20;
@@ -488,7 +509,7 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	TitlePtr->color(COLOR_BACKGROUND);
 	TitlePtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
 
-	SetpointDescriptionPtr = new Fl_Box(X + 10, Y + 51, 85, 34, "Wartość\nzadana");
+	SetpointDescriptionPtr = new Fl_Box(X, Y + 51, 85, 34, "Wartość\nzadana");
 	SetpointDescriptionPtr->box(FL_NO_BOX);
 	SetpointDescriptionPtr->labelfont(FL_HELVETICA);
 	SetpointDescriptionPtr->labelsize(12);
@@ -496,9 +517,16 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	SetpointDescriptionPtr->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
 
 	// Input widget for direct setpoint editing (placed above ValueDescriptionPtr)
-	InputWidgetPtr = new setpoint_input_widget(X + 100, Y + 51, ValueDisplayWidth, 34, SetpointNumber);
+	InputWidgetPtr = new setpoint_input_widget(X + 90, Y + 51, ValueDisplayWidth, 34, SetpointNumber);
 
-	ValueDescriptionPtr = new Fl_Box(X + 10, Y + 95, 85, 34, "Wartość\nodczytana");
+	// Label "A" (Amperes)
+	UnitLabel1 = new Fl_Box(X + 90 + ValueDisplayWidth, Y + 57, AmpereLabelWidth, 20, "A");
+	UnitLabel1->labelfont(FL_COURIER);
+	UnitLabel1->labelsize(22);
+	UnitLabel1->labelcolor(FL_BLACK);
+	UnitLabel1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+
+	ValueDescriptionPtr = new Fl_Box(X, Y + 95, 85, 34, "Wartość\nodczytana");
 	ValueDescriptionPtr->box(FL_NO_BOX);
 	ValueDescriptionPtr->labelfont(FL_HELVETICA);
 	ValueDescriptionPtr->labelsize(12);
@@ -506,28 +534,21 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	ValueDescriptionPtr->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
 
 	// Left side: value display box
-	ValueDisplayPtr = new Fl_Box(X + 100, Y + 95, ValueDisplayWidth, 34, "");
+	ValueDisplayPtr = new Fl_Box(X + 90, Y + 95, ValueDisplayWidth, 34, "");
 	ValueDisplayPtr->box(FL_DOWN_BOX);
 	ValueDisplayPtr->labelfont(FL_COURIER_BOLD);
 	ValueDisplayPtr->labelsize(22);
 	ValueDisplayPtr->labelcolor(FL_BLACK);
 	ValueDisplayPtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
 
-	// Label "A" (Amperes)
-	UnitLabel1 = new Fl_Box(X + 40 + ValueDisplayWidth + 65, Y + 57, AmpereLabelWidth, 20, "A");
-	UnitLabel1->labelfont(FL_COURIER);
-	UnitLabel1->labelsize(22);
-	UnitLabel1->labelcolor(FL_BLACK);
-	UnitLabel1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
-	UnitLabel2 = new Fl_Box(X + 40 + ValueDisplayWidth + 65, Y + 101, AmpereLabelWidth, 20, "A");
+	UnitLabel2 = new Fl_Box(X + 90 + ValueDisplayWidth, Y + 101, AmpereLabelWidth, 20, "A");
 	UnitLabel2->labelfont(FL_COURIER);
 	UnitLabel2->labelsize(22);
 	UnitLabel2->labelcolor(FL_BLACK);
 	UnitLabel2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
 	// buttons arranged vertically
-	int ButtonGroupStartX = X + 40 + ValueDisplayWidth + AmpereLabelWidth + 100;
+	int ButtonGroupStartX = X + ValueDisplayWidth + AmpereLabelWidth + 185;
 	int ButtonGroupStartY = Y + VerticalCenterPadding + TitleSpace;
 
 	Button_Plus1Ptr = new Fl_Button(ButtonGroupStartX, ButtonGroupStartY, ButtonWidth, ButtonHeight, "+1");
