@@ -338,25 +338,69 @@ setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t
 
 int setpoint_input_widget::handle(int Event) {
 
-	std::cout << "Event: " << static_cast<int>(Event) << 
-		"  Event key: " << std::hex << static_cast<int>(Fl::event_key()) << std::dec <<
-		"  Instance: " << static_cast<int>(SetpointNumber) << '\n';
+#if 1 // Debugging info for event handling
+	const char *EventNamesPtr[] = {
+		"FL_NO_EVENT",
+		"FL_PUSH",
+		"FL_RELEASE",
+		"FL_ENTER",
+		"FL_LEAVE",
+		"FL_DRAG",
+		"FL_FOCUS",
+		"FL_UNFOCUS",
+		"FL_KEYDOWN",
+		"FL_KEYUP",
+		"FL_CLOSE",
+		"FL_MOVE",
+		"FL_SHORTCUT",
+		"FL_DEACTIVATE",
+		"FL_ACTIVATE",
+		"FL_HIDE",
+		"FL_SHOW",
+		"FL_PASTE",
+		"FL_SELECTIONCLEAR",
+		"FL_MOUSEWHEEL",
+		"FL_DND_ENTER",
+		"FL_DND_DRAG",
+		"FL_DND_LEAVE",
+		"FL_DND_RELEASE",
+		"???"
+	};
+	int EventNamesCount = sizeof(EventNamesPtr) / sizeof(EventNamesPtr[0]);
+	int EventNameIndex = (Event < EventNamesCount) ? Event : EventNamesCount - 1;
+
+	int EventKey = Fl::event_key();
+
+	bool ShowDebuggingInfo = true;
+	if ((FL_NO_EVENT == Event) || (FL_MOVE == Event) || (FL_LEAVE == Event) ||
+		((FL_ENTER == Event) && (0 == EventKey)) ||
+		((FL_ENTER == Event) && (0 == EventKey))) 
+	{
+		ShowDebuggingInfo = false;
+	}
+
+	if (ShowDebuggingInfo) {
+		std::cout << "Event: " << EventNamesPtr[EventNameIndex] << "  Event key: " << std::hex
+		          << EventKey << std::dec << "  Instance: " << static_cast<int>(SetpointNumber)
+		          << '\n';
+	}
+#endif
 
 	if (Event == FL_KEYDOWN) {
-		if (Fl::event_key() == FL_Enter) {
+		if (EventKey == FL_Enter) {
 			inputEnterCallback(this, nullptr);
 			return 1;
 		}
 		// Handle Escape key to restore previous value
-		if (Fl::event_key() == FL_Escape) {
+		if (FL_Escape == EventKey) {
 			inputEscapeCallback(this, nullptr);
 			return 1;
 		}
 	}
 	// Handle unfocus event to restore previous value
-	if (Event == FL_UNFOCUS) {
-			inputEscapeCallback(this, nullptr);
-			return 1;
+	if (FL_UNFOCUS == Event) {
+		inputEscapeCallback(this, nullptr);
+		return 1;
 	}
 	return Fl_Input::handle(Event);
 }
@@ -1042,7 +1086,7 @@ void refreshGui(void *Data) {
 		ServiceInformationString += "ogółem: " + std::to_string(CommunicationQualityTotalPercentage) + "%\n";
 		ServiceInformationString += "Wersja aplikacji:\n";
 		ServiceInformationString += CompilationTime + '\n';
-		ServiceInformationString += "Sterownik:\n";
+		ServiceInformationString += "Wersja sterownika:\n";
 		ServiceInformationString += VersionString_temp + '\n';
 
 		static std::string StatusStringInMemory;
@@ -1055,7 +1099,7 @@ void refreshGui(void *Data) {
 			std::string StatusString_temp1(LocalStatusString + 5, strlen(LocalStatusString + 5));
 			std::string StatusString_temp2(LocalStatusString + 17, strlen(LocalStatusString + 17));
 
-			StatusStringInMemory = "Status: " + StatusString_temp1 + '\n';
+			StatusStringInMemory = "ST: " + StatusString_temp1 + '\n';
 			StatusStringInMemory += StatusString_temp2;
 		}
 		ServiceInformationString += StatusStringInMemory;
