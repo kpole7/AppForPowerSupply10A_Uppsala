@@ -138,6 +138,8 @@ class setpoint_adjustment_group : public Fl_Group {
 	Fl_Button *Button_Plus01Ptr;
 	Fl_Button *Button_Minus01Ptr;
 	Fl_Button *Button_Minus1Ptr;
+	Fl_Button *CheckmarkButtonPtr;
+	Fl_Button *CancelButtonPtr;
 
 	void updateDisplay();
 
@@ -570,6 +572,19 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	UnitLabel1->labelcolor(FL_BLACK);
 	UnitLabel1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
+	// Checkmark button to the right of UnitLabel1
+	CheckmarkButtonPtr = new Fl_Button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5, Y + 54, 25, 25, "✔");
+	CheckmarkButtonPtr->labelfont(FL_COURIER_BOLD);
+	CheckmarkButtonPtr->labelsize(22);
+	CheckmarkButtonPtr->labelcolor(fl_rgb_color(0x00, 0x91, 0x00));
+	CheckmarkButtonPtr->box(FL_UP_BOX);
+
+	CancelButtonPtr = new Fl_Button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5 + 30, Y + 54, 25, 25, "✖");
+	CancelButtonPtr->labelfont(FL_COURIER_BOLD);
+	CancelButtonPtr->labelsize(22);
+	CancelButtonPtr->labelcolor(fl_rgb_color(0x91, 0x00, 0x00));
+	CancelButtonPtr->box(FL_UP_BOX);
+
 	ValueDescriptionPtr = new Fl_Box(X, Y + 95, 85, 34, "Wartość\nodczytana");
 	ValueDescriptionPtr->box(FL_NO_BOX);
 	ValueDescriptionPtr->labelfont(FL_HELVETICA);
@@ -628,6 +643,9 @@ void setpoint_adjustment_group::activateButtons() {
 	Button_Minus01Ptr->activate();
 	Button_Minus1Ptr->activate();
 	InputWidgetPtr->activate();
+
+	CheckmarkButtonPtr->activate();
+	CancelButtonPtr->activate();
 }
 
 void setpoint_adjustment_group::deactivateButtons() {
@@ -636,6 +654,9 @@ void setpoint_adjustment_group::deactivateButtons() {
 	Button_Minus01Ptr->deactivate();
 	Button_Minus1Ptr->deactivate();
 	InputWidgetPtr->deactivate();
+
+	CheckmarkButtonPtr->deactivate();
+	CancelButtonPtr->deactivate();
 }
 
 void setpoint_adjustment_group::setTitle(const char *Title) {
