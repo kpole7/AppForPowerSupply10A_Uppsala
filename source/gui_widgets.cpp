@@ -33,6 +33,9 @@
 
 #define SEPARATOR_COLOR 0x2A
 
+#define VALID_INPUT_COLOR FL_WHITE
+#define INVALID_INPUT_COLOR FL_YELLOW
+
 //=================================================================================================
 // Custom Setpoint Input Widget
 //=================================================================================================
@@ -49,7 +52,7 @@ class setpoint_input_widget : public Fl_Input {
 	static bool isValidNumber(const char *Text, double &OutValue);
 	static void inputChangeCallback(Fl_Widget *Widget, void *Data);
 	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
-	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
+	static void restorePreviousCallback(Fl_Widget *Widget, void *Data);
 
   public:
 	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
@@ -117,29 +120,35 @@ class setpoint_adjustment_group : public Fl_Group {
 	/// @param H Height
 	/// @param SetpointNumber 1 or 2 to identify which setpoint to control
 	setpoint_adjustment_group(int X, int Y, int W, int H, uint8_t SetpointNumber);
+	void setTitle(const char *Title);
 
 	[[nodiscard]] uint8_t getSetpointNumber() const { return SetpointNumber; }
 	void activateButtons();
 	void deactivateButtons();
-	void setTitle(const char *Title);
+	void activateInputField();
+	void deactivateInputField();
 
   private:
 	uint8_t SetpointNumber;
+
 	Fl_Box *SeparatorPtr;
 	Fl_Box *TitlePtr;
-	Fl_Box *SetpointDescriptionPtr;
 
+	bool IsEditingFieldActive{false};
+	Fl_Box *SetpointDescriptionPtr;
+	setpoint_input_widget *InputWidgetPtr;
 	Fl_Box *UnitLabel1;
+	Fl_Button *CheckmarkButtonPtr;
+	Fl_Button *CancelButtonPtr;
+
 	Fl_Box *ValueDescriptionPtr;
 	Fl_Box *ValueDisplayPtr;
 	Fl_Box *UnitLabel2;
-	setpoint_input_widget *InputWidgetPtr;
+
 	Fl_Button *Button_Plus1Ptr;
 	Fl_Button *Button_Plus01Ptr;
 	Fl_Button *Button_Minus01Ptr;
 	Fl_Button *Button_Minus1Ptr;
-	Fl_Button *CheckmarkButtonPtr;
-	Fl_Button *CancelButtonPtr;
 
 	void updateDisplay();
 
@@ -266,22 +275,20 @@ void setpoint_input_widget::inputChangeCallback(Fl_Widget *Widget, void *Data) {
 	bool IsValid = isValidNumber(pThis->value(), Value);
 
 	if (IsValid) {
-		pThis->color(FL_WHITE);
+		pThis->color(VALID_INPUT_COLOR);
 	}
 	else {
-		pThis->color(fl_rgb_color(0xFF, 0xFF, 0x00)); // Yellow
+		pThis->color(INVALID_INPUT_COLOR);
 	}
 	pThis->redraw();
 }
 
-void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
+void setpoint_input_widget::restorePreviousCallback(Fl_Widget *Widget, void *Data) {
 	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
 	(void)Data;
 
-	// Restore previous text
 	pThis->value(pThis->LastValidText.c_str());
-	pThis->color(FL_WHITE);
-	pThis->redraw();
+	pThis->color(VALID_INPUT_COLOR);
 }
 
 void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
@@ -313,13 +320,13 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 			atomic_store_explicit(&IsFreshReceivedSetpoint2, false, std::memory_order_release);
 		}
 
-		pThis->color(FL_WHITE);
+		pThis->color(VALID_INPUT_COLOR);
 		pThis->redraw();
 	}
 	else {
 		// Invalid input: restore previous text
 		pThis->value(pThis->LastValidText.c_str());
-		pThis->color(FL_WHITE);
+		pThis->color(VALID_INPUT_COLOR);
 		pThis->redraw();
 	}
 }
@@ -327,10 +334,9 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum)
     : Fl_Input(X, Y, W, H), SetpointNumber(SetpointNum), LastValidValue(0), LastValidText("0.00") {
 	box(FL_DOWN_BOX);
-	textfont(FL_COURIER_BOLD);
+	textfont(FL_COURIER);
 	textsize(22);
 	textcolor(FL_BLACK);
-	color(FL_WHITE);
 
 	when(FL_WHEN_CHANGED | FL_WHEN_ENTER_KEY);
 	callback(inputChangeCallback);
@@ -339,6 +345,8 @@ setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t
 }
 
 int setpoint_input_widget::handle(int Event) {
+
+	setpoint_adjustment_group *ParentPtr = static_cast<setpoint_adjustment_group *>(this->parent());
 
 #if 1 // Debugging info for event handling
 	const char *EventNamesPtr[] = {
@@ -382,9 +390,8 @@ int setpoint_input_widget::handle(int Event) {
 	}
 
 	if (ShowDebuggingInfo) {
-		std::cout << "Event: " << EventNamesPtr[EventNameIndex] << "  Event key: " << std::hex
-		          << EventKey << std::dec << "  Instance: " << static_cast<int>(SetpointNumber)
-		          << '\n';
+		std::cout << "Input " << static_cast<int>(SetpointNumber) << " event: " << EventNamesPtr[EventNameIndex] 
+				  << "  key: " << std::hex << EventKey << std::dec << '\n';
 	}
 #endif
 
@@ -395,15 +402,24 @@ int setpoint_input_widget::handle(int Event) {
 		}
 		// Handle Escape key to restore previous value
 		if (FL_Escape == EventKey) {
-			inputEscapeCallback(this, nullptr);
+			ParentPtr->deactivateInputField();
+			restorePreviousCallback(this, nullptr);
 			return 1;
 		}
 	}
+
 	// Handle unfocus event to restore previous value
 	if (FL_UNFOCUS == Event) {
-		inputEscapeCallback(this, nullptr);
+		ParentPtr->deactivateInputField();
+		restorePreviousCallback(this, nullptr);
 		return 1;
 	}
+
+	if (FL_FOCUS == Event) {
+		ParentPtr->activateInputField();
+		return 1;
+	}
+
 	return Fl_Input::handle(Event);
 }
 
@@ -423,7 +439,7 @@ void setpoint_input_widget::updateDisplay() {
 	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue);
 	LastValidText = Buffer;
 	value(Buffer);
-	color(FL_WHITE);
+	color(VALID_INPUT_COLOR);
 	redraw();
 }
 
@@ -574,12 +590,14 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 
 	// Checkmark button to the right of UnitLabel1
 	CheckmarkButtonPtr = new Fl_Button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5, Y + 54, 25, 25, "✔");
+	CheckmarkButtonPtr->hide();
 	CheckmarkButtonPtr->labelfont(FL_COURIER_BOLD);
 	CheckmarkButtonPtr->labelsize(22);
 	CheckmarkButtonPtr->labelcolor(fl_rgb_color(0x00, 0x91, 0x00));
 	CheckmarkButtonPtr->box(FL_UP_BOX);
 
 	CancelButtonPtr = new Fl_Button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5 + 30, Y + 54, 25, 25, "✖");
+	CancelButtonPtr->hide();
 	CancelButtonPtr->labelfont(FL_COURIER_BOLD);
 	CancelButtonPtr->labelsize(22);
 	CancelButtonPtr->labelcolor(fl_rgb_color(0x91, 0x00, 0x00));
@@ -598,7 +616,8 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	ValueDisplayPtr->labelfont(FL_COURIER_BOLD);
 	ValueDisplayPtr->labelsize(22);
 	ValueDisplayPtr->labelcolor(FL_BLACK);
-	ValueDisplayPtr->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+	ValueDisplayPtr->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+	ValueDisplayPtr->color(FL_LIGHT2);
 
 	UnitLabel2 = new Fl_Box(X + 90 + ValueDisplayWidth, Y + 101, AmpereLabelWidth, 20, "A");
 	UnitLabel2->labelfont(FL_COURIER);
@@ -655,8 +674,19 @@ void setpoint_adjustment_group::deactivateButtons() {
 	Button_Minus1Ptr->deactivate();
 	InputWidgetPtr->deactivate();
 
-	CheckmarkButtonPtr->deactivate();
-	CancelButtonPtr->deactivate();
+	deactivateInputField();
+}
+
+void setpoint_adjustment_group::activateInputField() {
+	IsEditingFieldActive = true;
+	CheckmarkButtonPtr->show();
+	CancelButtonPtr->show();
+}
+
+void setpoint_adjustment_group::deactivateInputField() {
+	IsEditingFieldActive = false;
+	CheckmarkButtonPtr->hide();
+	CancelButtonPtr->hide();
 }
 
 void setpoint_adjustment_group::setTitle(const char *Title) {
