@@ -8,6 +8,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <random> // temporary
 
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
@@ -56,7 +57,7 @@ class setpoint_input_widget : public Fl_Input {
 
   public:
 	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
-	void updateDisplay();
+	void updateReceivedSetpoint();
 	int handle(int Event) override;
 
 	friend class setpoint_adjustment_group;
@@ -149,7 +150,7 @@ class setpoint_adjustment_group : public Fl_Group {
 
 	Fl_Box *ServiceSetpointInfoPtr;
 
-	void updateDisplay();
+	void updateReceivedSetpoint();
 
 	friend void refreshGui(void *Data);
 	friend void refreshGuiNormal();
@@ -342,7 +343,7 @@ setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t
 	when(FL_WHEN_CHANGED | FL_WHEN_ENTER_KEY);
 	callback(inputChangeCallback);
 
-	updateDisplay();
+	updateReceivedSetpoint();
 }
 
 int setpoint_input_widget::handle(int Event) {
@@ -400,7 +401,7 @@ int setpoint_input_widget::handle(int Event) {
 	return Fl_Input::handle(Event);
 }
 
-void setpoint_input_widget::updateDisplay() {
+void setpoint_input_widget::updateReceivedSetpoint() {
 	static char Buffer[16];
 
 	int16_t CurrentValue;
@@ -629,15 +630,19 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	Button_Minus1Ptr->labelsize(12);
 	Button_Minus1Ptr->callback(buttonMinusOneCallback, this);
 
-	ServiceSetpointInfoPtr = new Fl_Box(X + 90, Y + 140, ValueDisplayWidth, 34, "");
+	ServiceSetpointInfoPtr = new Fl_Box(X + 210, Y + 95, 75, 34, "");
+	ServiceSetpointInfoPtr->box(FL_NO_BOX);
+#if 0 // show setpoint border
 	ServiceSetpointInfoPtr->box(FL_FLAT_BOX);
-	ServiceSetpointInfoPtr->labelfont(FL_COURIER_BOLD);
+#endif
+	ServiceSetpointInfoPtr->labelfont(FL_COURIER);
 	ServiceSetpointInfoPtr->labelsize(9);
 	ServiceSetpointInfoPtr->labelcolor(FL_BLACK);
 	ServiceSetpointInfoPtr->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+	ServiceSetpointInfoPtr->hide();
 
 	end();
-	updateDisplay();
+	updateReceivedSetpoint();
 }
 
 void setpoint_adjustment_group::activateButtons() {
@@ -667,8 +672,8 @@ void setpoint_adjustment_group::setTitle(const char *Title) {
 	TitlePtr->redraw();
 }
 
-void setpoint_adjustment_group::updateDisplay() {
-	static char Buffer[16];
+void setpoint_adjustment_group::updateReceivedSetpoint() {
+	static char Buffer[100];
 
 	int16_t CurrentValue;
 	if (SetpointNumber == 1) {
@@ -679,7 +684,16 @@ void setpoint_adjustment_group::updateDisplay() {
 	}
 
 	double DisplayValue = static_cast<double>(CurrentValue) / 100.0;
-	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue);
+
+	snprintf(Buffer, sizeof(Buffer), "Odczytana\nw. zadana\n%.2f A", DisplayValue);
+	ServiceSetpointInfoPtr->copy_label(Buffer);
+	ServiceSetpointInfoPtr->redraw();
+
+	// temporary TODO: measurement value display
+	double RandomNumber = ((drand48() - 0.5) + (drand48() - 0.5) + (drand48() - 0.5)) * 50000;
+	static double FiteredValue[2] = { 0.0, 0.0 };
+	FiteredValue[SetpointNumber - 1] = 0.9999999 * FiteredValue[SetpointNumber - 1] + 0.0000001 * RandomNumber;
+	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue + FiteredValue[SetpointNumber - 1]);
 	ValueDisplayPtr->copy_label(Buffer);
 	ValueDisplayPtr->redraw();
 }
@@ -1001,13 +1015,22 @@ void refreshGuiNormal() {
 	PowerContactorGroupPtr->setIndicatorState(IndicatorCurrentState);
 
 	// Update setpoint displays
-	SetpointGroup1Ptr->updateDisplay();
-	SetpointGroup2Ptr->updateDisplay();
+	SetpointGroup1Ptr->updateReceivedSetpoint();
+	SetpointGroup2Ptr->updateReceivedSetpoint();
 
 	PowerContactorGroupPtr->redraw();
 	SetpointGroup1Ptr->redraw();
 	SetpointGroup2Ptr->redraw();
 	StatusBarNormalPtr->redraw();
+
+	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
+		SetpointGroup1Ptr->ServiceSetpointInfoPtr->show();
+		SetpointGroup2Ptr->ServiceSetpointInfoPtr->show();
+	}
+	else {
+		SetpointGroup1Ptr->ServiceSetpointInfoPtr->hide();
+		SetpointGroup2Ptr->ServiceSetpointInfoPtr->hide();
+	}
 
 #if 1 // Debug setpoint focus changes
 	static int PreviousSetpointFocus = 0;
