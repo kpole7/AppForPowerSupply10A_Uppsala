@@ -73,7 +73,8 @@ static modified_rstl_master_ptr RstlMasterInstancePtr = nullptr;
 
 static bool testAndExtractOneDigit(const char *BufferUnderTest, const char *ConstantPhrase, size_t Length,
                                    int16_t &ValueExtracted, uint8_t Position, uint8_t MinValue, uint8_t MaxValue);
-static bool parseInquiryVersion(const char *BufferUnderTest, uint8_t &EssentialResponseLength);
+static bool testStrictDateFormat(const char *Buffer);
+static bool parseInquiryVersion(const char *BufferUnderTest);
 static bool parseInquiryStatus(const char *BufferUnderTest, int16_t &ValueExtracted, uint8_t &EssentialResponseLength);
 static bool parseInquiryPC(const char *BufferUnderTest, int16_t &ValueReturnedInResponse);
 static main_power_state convertToExternalDeviceSimplifiedState(uint16_t ExternalDevicedState);
@@ -336,13 +337,7 @@ void modified_rstl_master::fsmTickReceive() {
 	if (Silence) {
 		// Silence detected, indicating the end of the incoming transmission
 
-		int16_t ValueReturned = 0;
-		uint8_t EssentialStart = 0;
-		uint8_t EssentialLength = 0;
-		bool IsResponseSyntaxCorrect = parseResponse(ValueReturned, EssentialStart, EssentialLength);
-		const char *ReceivingBuffer = LowLevelUsartPtr->getReceivingBuffer();
-		assert(ReceivingBuffer != nullptr);
-		ReceivingBuffer += EssentialStart;
+		bool IsResponseSyntaxCorrect = parseResponse();
 
 		if (!IsResponseSyntaxCorrect) {
 			CurrentState = rstl_master_fsm_state::NOISE;
@@ -408,8 +403,7 @@ void modified_rstl_master::placeOrderSetPC(const order_with_argument &NewOrder) 
 	}
 }
 
-bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8_t &EssentialResponseStart,
-                                         uint8_t &EssentialResponseLength) const {
+bool modified_rstl_master::parseResponse() const {
 	const char *SendingBuffer = LowLevelUsartPtr->getSendingBuffer();
 	assert(SendingBuffer != nullptr);
 	const char *ReceivingBuffer = LowLevelUsartPtr->getReceivingBuffer();
@@ -439,10 +433,6 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 	std::cout << '\n';
 #endif
 
-	ValueReturnedInResponse = 0;
-	EssentialResponseStart = 0;
-	EssentialResponseLength = 0;
-
 	switch (CurrentOrder.OrderCode) {
 	case single_order_code::SET_PC:
 	case single_order_code::SET_POWER:
@@ -463,6 +453,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 	} break;
 
 	case single_order_code::INQUIRY_POWER: {
+		int16_t ValueReturnedInResponse = 0;
 		bool Success = testAndExtractOneDigit(ReceivingBuffer, "#\r\n>", 5, ValueReturnedInResponse, 1, 0, 1);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
@@ -472,6 +463,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 	} break;
 
 	case single_order_code::INQUIRY_Z: {
+		int16_t ValueReturnedInResponse = 0;
 		bool Success = testAndExtractOneDigit(ReceivingBuffer, "Z=#\r\n>", 7, ValueReturnedInResponse, 3, 1,
 		                                      PSU_NUMBER_OF_CHANNELS);
 		if (!Success) {
@@ -482,39 +474,21 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 	} break;
 
 	case single_order_code::INQUIRY_VERSION: {
-		bool Success = parseInquiryVersion(ReceivingBuffer, EssentialResponseLength);
+		bool Success = parseInquiryVersion(ReceivingBuffer);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 			return false;
 		}
-		EssentialResponseStart = 5;
-
-		assert(EssentialResponseLength < static_cast<uint8_t>(sizeof(ReceivedVersionString) - 1));
-		bool IsNotEqual = (0 != strncmp(ReceivingBuffer + EssentialResponseStart, ReceivedVersionString,
-		                                EssentialResponseLength - EssentialResponseStart));
-		if (IsNotEqual && !IsFreshReceivedVersionString.load(std::memory_order_acquire) &&
-		    !SetFlagIsFreshReceivedVersionString) {
-			memcpy(ReceivedVersionString, ReceivingBuffer + EssentialResponseStart,
-			       EssentialResponseLength - EssentialResponseStart);
-			ReceivedVersionString[EssentialResponseLength - EssentialResponseStart] = '\0';
-
-#if 0 // show part of ReceivingBuffer for debugging purposes
-			std::cout << "Version essentials: [";
-			printAllCharacters(ReceivingBuffer);
-			std::cout << "]  [" << ReceivedVersionString << "] flag: " << IsFreshReceivedVersionString.load() << "\n";
-#endif
-
-			SetFlagIsFreshReceivedVersionString = true;
-		}
 	} break;
 
 	case single_order_code::INQUIRY_ST: {
+		int16_t ValueReturnedInResponse = 0;
+		uint8_t EssentialResponseLength = 0;
 		bool Success = parseInquiryStatus(ReceivingBuffer, ValueReturnedInResponse, EssentialResponseLength);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 			return false;
 		}
-		EssentialResponseStart = 4;
 		main_power_state ExternalDeviceSimplifiedState =
 		    convertToExternalDeviceSimplifiedState(ValueReturnedInResponse);
 		ReceivedValueInResponse = static_cast<int16_t>(ExternalDeviceSimplifiedState);
@@ -537,6 +511,7 @@ bool modified_rstl_master::parseResponse(int16_t &ValueReturnedInResponse, uint8
 	} break;
 
 	case single_order_code::INQUIRY_PC: {
+		int16_t ValueReturnedInResponse = 0;
 		bool Success = parseInquiryPC(ReceivingBuffer, ValueReturnedInResponse);
 		if (!Success) {
 			printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
@@ -579,15 +554,15 @@ static bool testAndExtractOneDigit(const char *BufferUnderTest, const char *Cons
 	return true;
 }
 
-static bool parseInquiryVersion(const char *BufferUnderTest, uint8_t &EssentialResponseLength) {
+static bool testStrictDateFormat(const char *Buffer) {
 	// Example:
 	// Command:  [VERSION~~]
 	// Response: [VERSION~~ver. Oct  8 2026, 15:04:13~~>]
 	// BufferUnderTest: "ver. Oct  8 2026, 15:04:13\r\n>"
 	int RequiredLength = 29;
-	if ((int)strnlen(BufferUnderTest, USART_BUFFER_SIZE) != RequiredLength) {
+	if ((int)strnlen(Buffer, USART_BUFFER_SIZE) != RequiredLength) {
 		printf("Response syntax error in %s at line %d; [", __FILE__, __LINE__);
-		printAllCharacters(BufferUnderTest);
+		printAllCharacters(Buffer);
 		printf("]\n");
 		return false;
 	}
@@ -595,37 +570,65 @@ static bool parseInquiryVersion(const char *BufferUnderTest, uint8_t &EssentialR
 	const char Mask[] = "ver. Www pd dddd, dd:dd:dd\r\n>";
 	for (int i = 0; i < RequiredLength; ++i) {
 		if (Mask[i] == 'W') {
-			if (0 == isupper(BufferUnderTest[i])) {
+			if (0 == isupper(Buffer[i])) {
 				printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 				return false;
 			}
 		}
 		else if (Mask[i] == 'w') {
-			if (0 == islower(BufferUnderTest[i])) {
+			if (0 == islower(Buffer[i])) {
 				printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 				return false;
 			}
 		}
 		else if (Mask[i] == 'd') {
-			if (0 == isdigit(BufferUnderTest[i])) {
+			if (0 == isdigit(Buffer[i])) {
 				printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 				return false;
 			}
 		}
 		else if (Mask[i] == 'p') {
-			if ((0 == isdigit(BufferUnderTest[i])) && (BufferUnderTest[i] != ' ')) {
+			if ((0 == isdigit(Buffer[i])) && (Buffer[i] != ' ')) {
 				printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 				return false;
 			}
 		}
 		else {
-			if (BufferUnderTest[i] != Form[i]) {
+			if (Buffer[i] != Form[i]) {
 				printf("Response syntax error in %s at line %d.\n", __FILE__, __LINE__);
 				return false;
 			}
 		}
 	}
-	EssentialResponseLength = 26;
+	return true;
+}
+
+static bool parseInquiryVersion(const char *BufferUnderTest) {
+	bool Result = testStrictDateFormat(BufferUnderTest);
+	if (!Result) {
+		return false;
+	}
+
+	uint8_t EssentialResponseLength = 26;
+	uint8_t EssentialResponseStart = 5;
+
+	assert(EssentialResponseLength < static_cast<uint8_t>(sizeof(ReceivedVersionString) - 1));
+	bool IsNotEqual = (0 != strncmp(BufferUnderTest + EssentialResponseStart, ReceivedVersionString,
+	                                EssentialResponseLength - EssentialResponseStart));
+	if (IsNotEqual && !IsFreshReceivedVersionString.load(std::memory_order_acquire) &&
+	    !SetFlagIsFreshReceivedVersionString) {
+		memcpy(ReceivedVersionString, BufferUnderTest + EssentialResponseStart,
+		       EssentialResponseLength - EssentialResponseStart);
+		ReceivedVersionString[EssentialResponseLength - EssentialResponseStart] = '\0';
+
+#if 0 // show part of ReceivingBuffer for debugging purposes
+		std::cout << "Version essentials: [";
+		printAllCharacters(BufferUnderTest);
+		std::cout << "]  [" << ReceivedVersionString << "] flag: " << IsFreshReceivedVersionString.load() << "\n";
+#endif
+
+		SetFlagIsFreshReceivedVersionString = true;
+	}
 	return true;
 }
 

@@ -45,8 +45,8 @@
 /// Background turns yellow on invalid input, white on valid input.
 class setpoint_input_widget : public Fl_Input {
   private:
-	uint8_t SetpointNumber;
-	int16_t LastValidValue;
+	uint8_t SetpointNumber{};
+	int16_t LastValidValue{0};
 	std::string LastValidText;
 
 	static bool isValidNumber(const char *Text, double &OutValue);
@@ -125,8 +125,6 @@ class setpoint_adjustment_group : public Fl_Group {
 	[[nodiscard]] uint8_t getSetpointNumber() const { return SetpointNumber; }
 	void activateButtons();
 	void deactivateButtons();
-	void activateInputField();
-	void deactivateInputField();
 
   private:
 	uint8_t SetpointNumber;
@@ -134,7 +132,6 @@ class setpoint_adjustment_group : public Fl_Group {
 	Fl_Box *SeparatorPtr;
 	Fl_Box *TitlePtr;
 
-	bool IsEditingFieldActive{false};
 	Fl_Box *SetpointDescriptionPtr;
 	setpoint_input_widget *InputWidgetPtr;
 	Fl_Box *UnitLabel1;
@@ -149,6 +146,8 @@ class setpoint_adjustment_group : public Fl_Group {
 	Fl_Button *Button_Plus01Ptr;
 	Fl_Button *Button_Minus01Ptr;
 	Fl_Button *Button_Minus1Ptr;
+
+	Fl_Box *ServiceSetpointInfoPtr;
 
 	void updateDisplay();
 
@@ -221,6 +220,8 @@ static status_bar_group_on_error *StatusBarCommunicationErrorPtr;
 static status_bar_group_normal *StatusBarNormalPtr;
 
 static Fl_Box *ServiceInformationPtr;
+
+static int CurrentSetpointFocus; // 0 = no focus, 1 = first setpoint, 2 = second setpoint
 
 //=================================================================================================
 // Local function prototypes
@@ -332,7 +333,7 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 }
 
 setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum)
-    : Fl_Input(X, Y, W, H), SetpointNumber(SetpointNum), LastValidValue(0), LastValidText("0.00") {
+    : Fl_Input(X, Y, W, H), SetpointNumber(SetpointNum), LastValidText("0.00") {
 	box(FL_DOWN_BOX);
 	textfont(FL_COURIER);
 	textsize(22);
@@ -346,36 +347,14 @@ setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t
 
 int setpoint_input_widget::handle(int Event) {
 
-	setpoint_adjustment_group *ParentPtr = static_cast<setpoint_adjustment_group *>(this->parent());
+	int SetpointNumber = static_cast<int>(this->SetpointNumber);
 
 #if 1 // Debugging info for event handling
-	const char *EventNamesPtr[] = {
-		"FL_NO_EVENT",
-		"FL_PUSH",
-		"FL_RELEASE",
-		"FL_ENTER",
-		"FL_LEAVE",
-		"FL_DRAG",
-		"FL_FOCUS",
-		"FL_UNFOCUS",
-		"FL_KEYDOWN",
-		"FL_KEYUP",
-		"FL_CLOSE",
-		"FL_MOVE",
-		"FL_SHORTCUT",
-		"FL_DEACTIVATE",
-		"FL_ACTIVATE",
-		"FL_HIDE",
-		"FL_SHOW",
-		"FL_PASTE",
-		"FL_SELECTIONCLEAR",
-		"FL_MOUSEWHEEL",
-		"FL_DND_ENTER",
-		"FL_DND_DRAG",
-		"FL_DND_LEAVE",
-		"FL_DND_RELEASE",
-		"???"
-	};
+	const char *EventNamesPtr[] = {"FL_NO_EVENT",  "FL_PUSH",     "FL_RELEASE",   "FL_ENTER",          "FL_LEAVE",
+	                               "FL_DRAG",      "FL_FOCUS",    "FL_UNFOCUS",   "FL_KEYDOWN",        "FL_KEYUP",
+	                               "FL_CLOSE",     "FL_MOVE",     "FL_SHORTCUT",  "FL_DEACTIVATE",     "FL_ACTIVATE",
+	                               "FL_HIDE",      "FL_SHOW",     "FL_PASTE",     "FL_SELECTIONCLEAR", "FL_MOUSEWHEEL",
+	                               "FL_DND_ENTER", "FL_DND_DRAG", "FL_DND_LEAVE", "FL_DND_RELEASE",    "???"};
 	int EventNamesCount = sizeof(EventNamesPtr) / sizeof(EventNamesPtr[0]);
 	int EventNameIndex = (Event < EventNamesCount) ? Event : EventNamesCount - 1;
 
@@ -383,15 +362,13 @@ int setpoint_input_widget::handle(int Event) {
 
 	bool ShowDebuggingInfo = true;
 	if ((FL_NO_EVENT == Event) || (FL_MOVE == Event) || (FL_LEAVE == Event) ||
-		((FL_ENTER == Event) && (0 == EventKey)) ||
-		((FL_ENTER == Event) && (0 == EventKey))) 
-	{
+	    ((FL_ENTER == Event) && (0 == EventKey)) || ((FL_ENTER == Event) && (0 == EventKey))) {
 		ShowDebuggingInfo = false;
 	}
 
 	if (ShowDebuggingInfo) {
-		std::cout << "Input " << static_cast<int>(SetpointNumber) << " event: " << EventNamesPtr[EventNameIndex] 
-				  << "  key: " << std::hex << EventKey << std::dec << '\n';
+		std::cout << "Input " << SetpointNumber << " event: " << EventNamesPtr[EventNameIndex] << "  key: " << std::hex
+		          << EventKey << std::dec << '\n';
 	}
 #endif
 
@@ -402,21 +379,21 @@ int setpoint_input_widget::handle(int Event) {
 		}
 		// Handle Escape key to restore previous value
 		if (FL_Escape == EventKey) {
-			ParentPtr->deactivateInputField();
 			restorePreviousCallback(this, nullptr);
+			CurrentSetpointFocus = 0;
 			return 1;
 		}
 	}
 
 	// Handle unfocus event to restore previous value
 	if (FL_UNFOCUS == Event) {
-		ParentPtr->deactivateInputField();
 		restorePreviousCallback(this, nullptr);
+		CurrentSetpointFocus = 0;
 		return 1;
 	}
 
 	if (FL_FOCUS == Event) {
-		ParentPtr->activateInputField();
+		CurrentSetpointFocus = SetpointNumber;
 		return 1;
 	}
 
@@ -652,6 +629,13 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	Button_Minus1Ptr->labelsize(12);
 	Button_Minus1Ptr->callback(buttonMinusOneCallback, this);
 
+	ServiceSetpointInfoPtr = new Fl_Box(X + 90, Y + 140, ValueDisplayWidth, 34, "");
+	ServiceSetpointInfoPtr->box(FL_FLAT_BOX);
+	ServiceSetpointInfoPtr->labelfont(FL_COURIER_BOLD);
+	ServiceSetpointInfoPtr->labelsize(9);
+	ServiceSetpointInfoPtr->labelcolor(FL_BLACK);
+	ServiceSetpointInfoPtr->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+
 	end();
 	updateDisplay();
 }
@@ -673,20 +657,9 @@ void setpoint_adjustment_group::deactivateButtons() {
 	Button_Minus01Ptr->deactivate();
 	Button_Minus1Ptr->deactivate();
 	InputWidgetPtr->deactivate();
-
-	deactivateInputField();
-}
-
-void setpoint_adjustment_group::activateInputField() {
-	IsEditingFieldActive = true;
-	CheckmarkButtonPtr->show();
-	CancelButtonPtr->show();
-}
-
-void setpoint_adjustment_group::deactivateInputField() {
-	IsEditingFieldActive = false;
-	CheckmarkButtonPtr->hide();
-	CancelButtonPtr->hide();
+	if (this->SetpointNumber == CurrentSetpointFocus) {
+		CurrentSetpointFocus = 0;
+	}
 }
 
 void setpoint_adjustment_group::setTitle(const char *Title) {
@@ -937,6 +910,8 @@ void initializeGraphicWidgets() {
 	StatusBarNormalPtr = new status_bar_group_normal(0, MAIN_MENU_HEIGHT + FirstHeight + 2 * SecondHeight,
 	                                                 MAIN_WINDOW_WIDTH, STATUS_BAR_HEIGHT);
 	StatusBarNormalPtr->show();
+
+	CurrentSetpointFocus = 0;
 }
 
 void showFailureMessageWidget(initialization_failure_codes FailureCodeForGui) {
@@ -1033,6 +1008,14 @@ void refreshGuiNormal() {
 	SetpointGroup1Ptr->redraw();
 	SetpointGroup2Ptr->redraw();
 	StatusBarNormalPtr->redraw();
+
+#if 1 // Debug setpoint focus changes
+	static int PreviousSetpointFocus = 0;
+	if (PreviousSetpointFocus != CurrentSetpointFocus) {
+		std::cout << "Setpoint focus changed: " << PreviousSetpointFocus << " -> " << CurrentSetpointFocus << '\n';
+	}
+	PreviousSetpointFocus = CurrentSetpointFocus;
+#endif // Debug setpoint focus changes
 }
 
 void refreshGuiOnCriticalError() {
@@ -1102,6 +1085,7 @@ void refreshGui(void *Data) {
 	uint8_t CommunicationQualityTotalPercentage =
 	    atomic_load_explicit(&ReceivedTotalCommunicationQuality, std::memory_order_acquire);
 
+	// refresh ServiceInformationPtr
 	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
 		static char LocalVersionString[sizeof(ReceivedVersionString)];
 		static char LocalStatusString[sizeof(ReceivedStatusString)];

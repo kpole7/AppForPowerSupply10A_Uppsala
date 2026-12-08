@@ -60,8 +60,7 @@ class modified_rstl_master {
 	void fsmTickNoise();
 
 	void placeOrderSetPC(const order_with_argument &NewOrder);
-	bool parseResponse(int16_t &ValueReturnedInResponse, uint8_t &EssentialResponseStart,
-	                   uint8_t &EssentialResponseLength) const;
+	bool parseResponse() const;
 
   public:
 	modified_rstl_master();
