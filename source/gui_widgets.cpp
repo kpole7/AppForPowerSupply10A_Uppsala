@@ -66,6 +66,7 @@ class setpoint_input_widget : public Fl_Input {
 	bool isBeingEdited() const { return IsBeingEdited; }
 	int16_t getLastValidValue() const { return LastValidValue; }
 	void setNewValue(int16_t Value);
+	void clearFocused() { IsFocused = false; }
 
 	friend class setpoint_adjustment_group;
 };
@@ -424,7 +425,9 @@ int setpoint_input_widget::handle(int Event) {
 	}
 
 	if (FL_FOCUS == Event) {
-		IsFocused = true;
+		if (0 != active()) {
+			IsFocused = true;
+		}
 		return 1;
 	}
 
@@ -706,6 +709,7 @@ void setpoint_adjustment_group::deactivateButtons() {
 	Button_Minus01Ptr->deactivate();
 	Button_Minus1Ptr->deactivate();
 	InputWidgetPtr->deactivate();
+	InputWidgetPtr->clearFocused();
 }
 
 bool setpoint_adjustment_group::areFocusedInputWidgets() const {
@@ -734,11 +738,14 @@ void setpoint_adjustment_group::updateReceivedSetpoint() {
 	ServiceSetpointInfoPtr->copy_label(Buffer);
 	ServiceSetpointInfoPtr->redraw();
 
-	// temporary; TODO: measurement value display
+#if 0 // temporary; TODO: measurement value display
 	double RandomNumber = ((drand48() - 0.5) + (drand48() - 0.5) + (drand48() - 0.5)) * 50000;
 	static double FiteredValue[2] = {0.0, 0.0};
 	FiteredValue[SetpointNumber - 1] = 0.9999999 * FiteredValue[SetpointNumber - 1] + 0.0000001 * RandomNumber;
-	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue + FiteredValue[SetpointNumber - 1]);
+	DisplayValue += FiteredValue[SetpointNumber - 1];
+#endif
+
+	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue);
 	ValueDisplayPtr->copy_label(Buffer);
 	ValueDisplayPtr->redraw();
 }
