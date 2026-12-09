@@ -179,7 +179,6 @@ void topLevelFsmTick(bool TerminationSignal) {
 		if (SuccessfulResponse) {
 			int16_t Value = getReceivedNumericalData();
 			ReceivedSetpoint1.store(Value, std::memory_order_release);
-			IsFreshReceivedSetpoint1.store(true, std::memory_order_release);
 
 			topLevelFsmPlaceOrder(single_order_code::SET_Z, 2, top_level_fsm_states::SELECTING_CHANNEL_2);
 		}
@@ -208,7 +207,6 @@ void topLevelFsmTick(bool TerminationSignal) {
 		if (SuccessfulResponse) {
 			int16_t Value = getReceivedNumericalData();
 			ReceivedSetpoint2.store(Value, std::memory_order_release);
-			IsFreshReceivedSetpoint2.store(true, std::memory_order_release);
 
 			topLevelFsmPlaceOrder(single_order_code::SET_Z, 2, top_level_fsm_states::REST_BREAK);
 		}
@@ -586,7 +584,6 @@ static void topLevelFsmSetpoint1SummaryState() {
 	}
 
 	ReceivedSetpoint1.store(ReceivedData, std::memory_order_release);
-	IsFreshReceivedSetpoint1.store(true, std::memory_order_release);
 
 	// Jump to the monitoring-only sequence
 	topLevelFsmPlaceOrder(single_order_code::INQUIRY_ST, 0, top_level_fsm_states::CHECKING_STATUS);
@@ -637,7 +634,6 @@ static void topLevelFsmSetpoint2SummaryState() {
 	}
 
 	ReceivedSetpoint2.store(ReceivedData, std::memory_order_release);
-	IsFreshReceivedSetpoint2.store(true, std::memory_order_release);
 
 	// Jump to the monitoring-only sequence
 	topLevelFsmPlaceOrder(single_order_code::INQUIRY_ST, 0, top_level_fsm_states::CHECKING_STATUS);

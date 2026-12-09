@@ -64,6 +64,8 @@ class setpoint_input_widget : public Fl_Input {
 	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
 	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
 	bool isBeingEdited() const { return IsBeingEdited; }
+	int16_t getLastValidValue() const { return LastValidValue; }
+	void setNewValue(int16_t Value);
 
 	friend class setpoint_adjustment_group;
 };
@@ -158,6 +160,8 @@ class setpoint_adjustment_group : public Fl_Group {
 	void deactivateButtons();
 	bool areFocusedInputWidgets() const;
 	bool isSetpointBeingEdited() const { return InputWidgetPtr->isBeingEdited(); }
+	[[nodiscard]] int16_t getValidSetpoint() const { return InputWidgetPtr->getLastValidValue(); }
+	void setValidSetpoint(int16_t Value) { InputWidgetPtr->setNewValue(Value); }
 
 	friend void refreshGui(void *Data);
 	friend void refreshGuiNormal();
@@ -329,13 +333,11 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 			trimToLimits(NewSetpoint);
 			atomic_store_explicit(&ValueToBeSentSetpoint1, NewSetpoint, std::memory_order_release);
 			atomic_store_explicit(&CommandToBeSentSetpoint1, true, std::memory_order_release);
-			atomic_store_explicit(&IsFreshReceivedSetpoint1, false, std::memory_order_release);
 		}
 		else {
 			trimToLimits(NewSetpoint);
 			atomic_store_explicit(&ValueToBeSentSetpoint2, NewSetpoint, std::memory_order_release);
 			atomic_store_explicit(&CommandToBeSentSetpoint2, true, std::memory_order_release);
-			atomic_store_explicit(&IsFreshReceivedSetpoint2, false, std::memory_order_release);
 		}
 	}
 	pThis->value(pThis->LastValidText.c_str());
@@ -350,6 +352,18 @@ void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
 	(void)Data;
 
 	restorePreviousValue(pThis, nullptr);
+}
+
+void setpoint_input_widget::setNewValue(int16_t Value) {
+	assert(Value >= ABSOLUTE_MINIMUM_SETTING);
+	assert(Value <= ABSOLUTE_MAXIMUM_SETTING);
+	LastValidValue = Value;
+
+	char Buffer[100];
+	snprintf(Buffer, sizeof(Buffer), "%.2f", static_cast<double>(Value) / 100.0);
+	LastValidText = Buffer;
+
+	value(LastValidText.c_str());
 }
 
 setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum)
@@ -605,7 +619,8 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	AcceptButtonPtr->box(FL_UP_BOX);
 	AcceptButtonPtr->callback(acceptButtonCallback, this);
 
-	CancelButtonPtr = new focus_tracking_button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5 + 30, Y + 54, 25, 25, "✖");
+	CancelButtonPtr =
+	    new focus_tracking_button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5 + 30, Y + 54, 25, 25, "✖");
 	CancelButtonPtr->hide();
 	CancelButtonPtr->labelfont(FL_COURIER_BOLD);
 	CancelButtonPtr->labelsize(22);
@@ -694,8 +709,7 @@ void setpoint_adjustment_group::deactivateButtons() {
 }
 
 bool setpoint_adjustment_group::areFocusedInputWidgets() const {
-	return InputWidgetPtr->isFocused() || AcceptButtonPtr->isFocused() ||
-	       CancelButtonPtr->isFocused();
+	return InputWidgetPtr->isFocused() || AcceptButtonPtr->isFocused() || CancelButtonPtr->isFocused();
 }
 
 void setpoint_adjustment_group::setTitle(const char *Title) {
@@ -704,7 +718,7 @@ void setpoint_adjustment_group::setTitle(const char *Title) {
 }
 
 void setpoint_adjustment_group::updateReceivedSetpoint() {
-	static char Buffer[100];
+	char Buffer[100];
 
 	int16_t CurrentValue;
 	if (SetpointNumber == 1) {
@@ -758,44 +772,19 @@ static void trimToLimits(int16_t &Value) {
 /// @param Growth The amount by which to adjust the setpoint (positive or negative)
 void exportNewSetpoint(uint8_t SetpointIndex, int16_t Growth) {
 	int16_t NewValue;
-	int16_t NewSetpointValue;
 	if (SetpointIndex == 1) {
-		NewValue = (int16_t)(atomic_load_explicit(&ReceivedSetpoint1, std::memory_order_acquire) + Growth);
-		NewSetpointValue = (int16_t)(atomic_load_explicit(&ValueToBeSentSetpoint1, std::memory_order_acquire) + Growth);
-		bool IsBeingAdjusted = !atomic_load_explicit(&IsFreshReceivedSetpoint1, std::memory_order_acquire);
-		if (IsBeingAdjusted) {
-			// multiclick case
-			trimToLimits(NewSetpointValue);
-			atomic_store_explicit(&ValueToBeSentSetpoint1, NewSetpointValue, std::memory_order_release);
-			atomic_store_explicit(&CommandToBeSentSetpoint1, true, std::memory_order_release);
-			atomic_store_explicit(&IsFreshReceivedSetpoint1, false, std::memory_order_release);
-		}
-		else {
-			// the case of a single click or a slow click
-			trimToLimits(NewValue);
-			atomic_store_explicit(&ValueToBeSentSetpoint1, NewValue, std::memory_order_release);
-			atomic_store_explicit(&CommandToBeSentSetpoint1, true, std::memory_order_release);
-			atomic_store_explicit(&IsFreshReceivedSetpoint1, false, std::memory_order_release);
-		}
+		NewValue = (int16_t)(SetpointGroup1Ptr->getValidSetpoint() + Growth);
+		trimToLimits(NewValue);
+		SetpointGroup1Ptr->setValidSetpoint(NewValue);
+		atomic_store_explicit(&ValueToBeSentSetpoint1, NewValue, std::memory_order_release);
+		atomic_store_explicit(&CommandToBeSentSetpoint1, true, std::memory_order_release);
 	}
 	else {
-		NewValue = (int16_t)(atomic_load_explicit(&ReceivedSetpoint2, std::memory_order_acquire) + Growth);
-		NewSetpointValue = (int16_t)(atomic_load_explicit(&ValueToBeSentSetpoint2, std::memory_order_acquire) + Growth);
-		bool IsBeingAdjusted = !atomic_load_explicit(&IsFreshReceivedSetpoint2, std::memory_order_acquire);
-		if (IsBeingAdjusted) {
-			// multiclick case
-			trimToLimits(NewSetpointValue);
-			atomic_store_explicit(&ValueToBeSentSetpoint2, NewSetpointValue, std::memory_order_release);
-			atomic_store_explicit(&CommandToBeSentSetpoint2, true, std::memory_order_release);
-			atomic_store_explicit(&IsFreshReceivedSetpoint2, false, std::memory_order_release);
-		}
-		else {
-			// the case of a single click or a slow click
-			trimToLimits(NewValue);
-			atomic_store_explicit(&ValueToBeSentSetpoint2, NewValue, std::memory_order_release);
-			atomic_store_explicit(&CommandToBeSentSetpoint2, true, std::memory_order_release);
-			atomic_store_explicit(&IsFreshReceivedSetpoint2, false, std::memory_order_release);
-		}
+		NewValue = (int16_t)(SetpointGroup2Ptr->getValidSetpoint() + Growth);
+		trimToLimits(NewValue);
+		SetpointGroup2Ptr->setValidSetpoint(NewValue);
+		atomic_store_explicit(&ValueToBeSentSetpoint2, NewValue, std::memory_order_release);
+		atomic_store_explicit(&CommandToBeSentSetpoint2, true, std::memory_order_release);
 	}
 }
 
@@ -1116,15 +1105,14 @@ void refreshGuiNormal() {
 #if 1 // Debug setpoint edit state changes
 	static bool PreviousSetpoint1EditState = false;
 	static bool PreviousSetpoint2EditState = false;
-	if ((PreviousSetpoint1EditState != SetpointGroup1Ptr->isSetpointBeingEdited()) || 
-		(PreviousSetpoint2EditState != SetpointGroup2Ptr->isSetpointBeingEdited())) {
-		std::cout << "Setpoints being edited: " << (SetpointGroup1Ptr->isSetpointBeingEdited()? '+' : '-') << ' ';
-		std::cout << (SetpointGroup2Ptr->isSetpointBeingEdited()? '+' : '-') << '\n';
+	if ((PreviousSetpoint1EditState != SetpointGroup1Ptr->isSetpointBeingEdited()) ||
+	    (PreviousSetpoint2EditState != SetpointGroup2Ptr->isSetpointBeingEdited())) {
+		std::cout << "Setpoints being edited: " << (SetpointGroup1Ptr->isSetpointBeingEdited() ? '+' : '-') << ' ';
+		std::cout << (SetpointGroup2Ptr->isSetpointBeingEdited() ? '+' : '-') << '\n';
 	}
 	PreviousSetpoint1EditState = SetpointGroup1Ptr->isSetpointBeingEdited();
 	PreviousSetpoint2EditState = SetpointGroup2Ptr->isSetpointBeingEdited();
 #endif
-
 }
 
 void refreshGuiOnCriticalError() {
