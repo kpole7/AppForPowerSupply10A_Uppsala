@@ -7,8 +7,8 @@
 #include <cstring>
 #include <iostream>
 #include <memory>
-#include <string>
 #include <random> // temporary
+#include <string>
 
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
@@ -38,7 +38,7 @@
 #define INVALID_INPUT_COLOR FL_YELLOW
 
 //=================================================================================================
-// Custom Setpoint Input Widget
+// Widgets
 //=================================================================================================
 
 /// A text input widget for editing setpoint values with validation.
@@ -49,23 +49,32 @@ class setpoint_input_widget : public Fl_Input {
 	uint8_t SetpointNumber{};
 	int16_t LastValidValue{0};
 	std::string LastValidText;
+	bool IsFocused{false};
 
 	static bool isValidNumber(const char *Text, double &OutValue);
 	static void inputChangeCallback(Fl_Widget *Widget, void *Data);
 	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
-	static void restorePreviousCallback(Fl_Widget *Widget, void *Data);
+	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
 
   public:
 	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
 	void updateReceivedSetpoint();
 	int handle(int Event) override;
+	bool isFocused() const { return IsFocused; }
+	static void restorePreviousValue(Fl_Widget *Widget, void *Data);
 
 	friend class setpoint_adjustment_group;
 };
 
-//=================================================================================================
-// Widgets
-//=================================================================================================
+class focus_tracking_button : public Fl_Button {
+  private:
+	bool IsFocused{false};
+
+  public:
+	focus_tracking_button(int X, int Y, int W, int H, const char *Label = nullptr) : Fl_Button(X, Y, W, H, Label) {}
+	int handle(int Event) override;
+	bool isFocused() const { return IsFocused; }
+};
 
 enum class indicator_light_state : uint8_t { OFF = 0, DIM = 1, ON = 2, UNDEFINED = 3 };
 
@@ -126,6 +135,7 @@ class setpoint_adjustment_group : public Fl_Group {
 	[[nodiscard]] uint8_t getSetpointNumber() const { return SetpointNumber; }
 	void activateButtons();
 	void deactivateButtons();
+	bool areFocusedInputWidgets() const;
 
   private:
 	uint8_t SetpointNumber;
@@ -136,8 +146,8 @@ class setpoint_adjustment_group : public Fl_Group {
 	Fl_Box *SetpointDescriptionPtr;
 	setpoint_input_widget *InputWidgetPtr;
 	Fl_Box *UnitLabel1;
-	Fl_Button *CheckmarkButtonPtr;
-	Fl_Button *CancelButtonPtr;
+	focus_tracking_button *AcceptButtonPtr;
+	focus_tracking_button *CancelButtonPtr;
 
 	Fl_Box *ValueDescriptionPtr;
 	Fl_Box *ValueDisplayPtr;
@@ -222,8 +232,6 @@ static status_bar_group_normal *StatusBarNormalPtr;
 
 static Fl_Box *ServiceInformationPtr;
 
-static int CurrentSetpointFocus; // 0 = no focus, 1 = first setpoint, 2 = second setpoint
-
 //=================================================================================================
 // Local function prototypes
 //=================================================================================================
@@ -234,6 +242,8 @@ void refreshGuiOnCriticalError();
 void refreshGuiOnCommunicationError();
 static void trimToLimits(int16_t &Value);
 static void exportNewSetpoint(uint8_t SetpointIndex, int16_t Growth);
+static void acceptButtonCallback(Fl_Widget *Widget, void *Data);
+static void cancelButtonCallback(Fl_Widget *Widget, void *Data);
 static void buttonPlusOneCallback(Fl_Widget *Widget, void *Data);
 static void buttonPlusTenthCallback(Fl_Widget *Widget, void *Data);
 static void buttonMinusTenthCallback(Fl_Widget *Widget, void *Data);
@@ -285,7 +295,7 @@ void setpoint_input_widget::inputChangeCallback(Fl_Widget *Widget, void *Data) {
 	pThis->redraw();
 }
 
-void setpoint_input_widget::restorePreviousCallback(Fl_Widget *Widget, void *Data) {
+void setpoint_input_widget::restorePreviousValue(Fl_Widget *Widget, void *Data) {
 	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
 	(void)Data;
 
@@ -306,7 +316,10 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 
 		// Store the valid value for potential restore
 		pThis->LastValidValue = NewSetpoint;
-		pThis->LastValidText = pThis->value();
+
+		char buffer[20];
+		std::snprintf(buffer, sizeof(buffer), "%.2f", Value);
+		pThis->LastValidText = buffer;
 
 		// Execute action similar to exportNewSetpoint but without multiclick handling
 		if (pThis->SetpointNumber == 1) {
@@ -321,16 +334,17 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 			atomic_store_explicit(&CommandToBeSentSetpoint2, true, std::memory_order_release);
 			atomic_store_explicit(&IsFreshReceivedSetpoint2, false, std::memory_order_release);
 		}
+	}
+	pThis->value(pThis->LastValidText.c_str());
+	pThis->color(VALID_INPUT_COLOR);
+	pThis->redraw();
+}
 
-		pThis->color(VALID_INPUT_COLOR);
-		pThis->redraw();
-	}
-	else {
-		// Invalid input: restore previous text
-		pThis->value(pThis->LastValidText.c_str());
-		pThis->color(VALID_INPUT_COLOR);
-		pThis->redraw();
-	}
+void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
+	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
+	(void)Data;
+
+	restorePreviousValue(pThis, nullptr);
 }
 
 setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum)
@@ -362,7 +376,7 @@ int setpoint_input_widget::handle(int Event) {
 	int EventKey = Fl::event_key();
 
 	bool ShowDebuggingInfo = true;
-	if ((FL_NO_EVENT == Event) || (FL_MOVE == Event) || (FL_LEAVE == Event) ||
+	if ((FL_NO_EVENT == Event) || (FL_MOVE == Event) || (FL_LEAVE == Event) || (FL_DRAG == Event) || (FL_KEYUP == Event) ||
 	    ((FL_ENTER == Event) && (0 == EventKey)) || ((FL_ENTER == Event) && (0 == EventKey))) {
 		ShowDebuggingInfo = false;
 	}
@@ -380,21 +394,19 @@ int setpoint_input_widget::handle(int Event) {
 		}
 		// Handle Escape key to restore previous value
 		if (FL_Escape == EventKey) {
-			restorePreviousCallback(this, nullptr);
-			CurrentSetpointFocus = 0;
+			restorePreviousValue(this, nullptr);
 			return 1;
 		}
 	}
 
 	// Handle unfocus event to restore previous value
 	if (FL_UNFOCUS == Event) {
-		restorePreviousCallback(this, nullptr);
-		CurrentSetpointFocus = 0;
+		IsFocused = false;
 		return 1;
 	}
 
 	if (FL_FOCUS == Event) {
-		CurrentSetpointFocus = SetpointNumber;
+		IsFocused = true;
 		return 1;
 	}
 
@@ -419,6 +431,20 @@ void setpoint_input_widget::updateReceivedSetpoint() {
 	value(Buffer);
 	color(VALID_INPUT_COLOR);
 	redraw();
+}
+
+int focus_tracking_button::handle(int Event) {
+	if (FL_UNFOCUS == Event) {
+		IsFocused = false;
+		return 1;
+	}
+
+	if (FL_FOCUS == Event) {
+		IsFocused = true;
+		return 1;
+	}
+
+	return Fl_Button::handle(Event); // For other events, call the default handler
 }
 
 //.................................................................................................
@@ -567,19 +593,21 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	UnitLabel1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
 	// Checkmark button to the right of UnitLabel1
-	CheckmarkButtonPtr = new Fl_Button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5, Y + 54, 25, 25, "✔");
-	CheckmarkButtonPtr->hide();
-	CheckmarkButtonPtr->labelfont(FL_COURIER_BOLD);
-	CheckmarkButtonPtr->labelsize(22);
-	CheckmarkButtonPtr->labelcolor(fl_rgb_color(0x00, 0x91, 0x00));
-	CheckmarkButtonPtr->box(FL_UP_BOX);
+	AcceptButtonPtr = new focus_tracking_button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5, Y + 54, 25, 25, "✔");
+	AcceptButtonPtr->hide();
+	AcceptButtonPtr->labelfont(FL_COURIER_BOLD);
+	AcceptButtonPtr->labelsize(22);
+	AcceptButtonPtr->labelcolor(fl_rgb_color(0x00, 0x91, 0x00));
+	AcceptButtonPtr->box(FL_UP_BOX);
+	AcceptButtonPtr->callback(acceptButtonCallback, this);
 
-	CancelButtonPtr = new Fl_Button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5 + 30, Y + 54, 25, 25, "✖");
+	CancelButtonPtr = new focus_tracking_button(X + 90 + ValueDisplayWidth + AmpereLabelWidth + 5 + 30, Y + 54, 25, 25, "✖");
 	CancelButtonPtr->hide();
 	CancelButtonPtr->labelfont(FL_COURIER_BOLD);
 	CancelButtonPtr->labelsize(22);
 	CancelButtonPtr->labelcolor(fl_rgb_color(0x91, 0x00, 0x00));
 	CancelButtonPtr->box(FL_UP_BOX);
+	CancelButtonPtr->callback(cancelButtonCallback, this);
 
 	ValueDescriptionPtr = new Fl_Box(X, Y + 95, 85, 34, "Wartość\nodczytana");
 	ValueDescriptionPtr->box(FL_NO_BOX);
@@ -651,9 +679,6 @@ void setpoint_adjustment_group::activateButtons() {
 	Button_Minus01Ptr->activate();
 	Button_Minus1Ptr->activate();
 	InputWidgetPtr->activate();
-
-	CheckmarkButtonPtr->activate();
-	CancelButtonPtr->activate();
 }
 
 void setpoint_adjustment_group::deactivateButtons() {
@@ -662,9 +687,11 @@ void setpoint_adjustment_group::deactivateButtons() {
 	Button_Minus01Ptr->deactivate();
 	Button_Minus1Ptr->deactivate();
 	InputWidgetPtr->deactivate();
-	if (this->SetpointNumber == CurrentSetpointFocus) {
-		CurrentSetpointFocus = 0;
-	}
+}
+
+bool setpoint_adjustment_group::areFocusedInputWidgets() const {
+	return InputWidgetPtr->isFocused() || AcceptButtonPtr->isFocused() ||
+	       CancelButtonPtr->isFocused();
 }
 
 void setpoint_adjustment_group::setTitle(const char *Title) {
@@ -689,13 +716,23 @@ void setpoint_adjustment_group::updateReceivedSetpoint() {
 	ServiceSetpointInfoPtr->copy_label(Buffer);
 	ServiceSetpointInfoPtr->redraw();
 
-	// temporary TODO: measurement value display
+	// temporary; TODO: measurement value display
 	double RandomNumber = ((drand48() - 0.5) + (drand48() - 0.5) + (drand48() - 0.5)) * 50000;
-	static double FiteredValue[2] = { 0.0, 0.0 };
+	static double FiteredValue[2] = {0.0, 0.0};
 	FiteredValue[SetpointNumber - 1] = 0.9999999 * FiteredValue[SetpointNumber - 1] + 0.0000001 * RandomNumber;
 	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue + FiteredValue[SetpointNumber - 1]);
 	ValueDisplayPtr->copy_label(Buffer);
 	ValueDisplayPtr->redraw();
+}
+
+void acceptButtonCallback(Fl_Widget *Widget, void *Data) {
+	(void)Widget;
+	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+}
+
+void cancelButtonCallback(Fl_Widget *Widget, void *Data) {
+	(void)Widget;
+	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
 }
 
 static void trimToLimits(int16_t &Value) {
@@ -911,11 +948,11 @@ void initializeGraphicWidgets() {
 
 	SetpointGroup1Ptr =
 	    new setpoint_adjustment_group(0, MAIN_MENU_HEIGHT + FirstHeight, MAIN_WINDOW_WIDTH, SecondHeight, 1);
-	SetpointGroup1Ptr->setTitle("Prąd zadany w kwadrupolu górnym");
+	SetpointGroup1Ptr->setTitle("Prąd w kwadrupolu górnym");
 
 	SetpointGroup2Ptr = new setpoint_adjustment_group(0, MAIN_MENU_HEIGHT + FirstHeight + SecondHeight,
 	                                                  MAIN_WINDOW_WIDTH, SecondHeight, 2);
-	SetpointGroup2Ptr->setTitle("Prąd zadany w kwadrupolu dolnym");
+	SetpointGroup2Ptr->setTitle("Prąd w kwadrupolu dolnym");
 
 	StatusBarCommunicationErrorPtr = new status_bar_group_on_error(0, MAIN_MENU_HEIGHT + FirstHeight + 2 * SecondHeight,
 	                                                               MAIN_WINDOW_WIDTH, STATUS_BAR_HEIGHT);
@@ -924,8 +961,6 @@ void initializeGraphicWidgets() {
 	StatusBarNormalPtr = new status_bar_group_normal(0, MAIN_MENU_HEIGHT + FirstHeight + 2 * SecondHeight,
 	                                                 MAIN_WINDOW_WIDTH, STATUS_BAR_HEIGHT);
 	StatusBarNormalPtr->show();
-
-	CurrentSetpointFocus = 0;
 }
 
 void showFailureMessageWidget(initialization_failure_codes FailureCodeForGui) {
@@ -1032,12 +1067,36 @@ void refreshGuiNormal() {
 		SetpointGroup2Ptr->ServiceSetpointInfoPtr->hide();
 	}
 
-#if 1 // Debug setpoint focus changes
-	static int PreviousSetpointFocus = 0;
-	if (PreviousSetpointFocus != CurrentSetpointFocus) {
-		std::cout << "Setpoint focus changed: " << PreviousSetpointFocus << " -> " << CurrentSetpointFocus << '\n';
+	bool IsSetpoint1Focused = SetpointGroup1Ptr->areFocusedInputWidgets();
+	bool IsSetpoint2Focused = SetpointGroup2Ptr->areFocusedInputWidgets();
+
+	if (IsSetpoint1Focused) {
+		SetpointGroup1Ptr->AcceptButtonPtr->show();
+		SetpointGroup1Ptr->CancelButtonPtr->show();
 	}
-	PreviousSetpointFocus = CurrentSetpointFocus;
+	else {
+		SetpointGroup1Ptr->AcceptButtonPtr->hide();
+		SetpointGroup1Ptr->CancelButtonPtr->hide();
+	}
+	if (IsSetpoint2Focused) {
+		SetpointGroup2Ptr->AcceptButtonPtr->show();
+		SetpointGroup2Ptr->CancelButtonPtr->show();
+	}
+	else {
+		SetpointGroup2Ptr->AcceptButtonPtr->hide();
+		SetpointGroup2Ptr->CancelButtonPtr->hide();
+	}
+
+#if 1 // Debug setpoint focus changes
+	static bool PreviousSetpoint1Focus = false;
+	static bool PreviousSetpoint2Focus = false;
+	if ((PreviousSetpoint1Focus != IsSetpoint1Focused) || (PreviousSetpoint2Focus != IsSetpoint2Focused)) {
+		std::cout << "Setpoint focus changed: ";
+		std::cout << (int)(PreviousSetpoint1Focus ? 1 : (PreviousSetpoint2Focus ? 2 : 0)) << " -> ";
+		std::cout << (int)(IsSetpoint1Focused ? 1 : (IsSetpoint2Focused ? 2 : 0)) << '\n';
+	}
+	PreviousSetpoint1Focus = IsSetpoint1Focused;
+	PreviousSetpoint2Focus = IsSetpoint2Focused;
 #endif // Debug setpoint focus changes
 }
 
