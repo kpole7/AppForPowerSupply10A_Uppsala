@@ -7,7 +7,7 @@
 #include <cstring>
 #include <iostream>
 #include <memory>
-#include <random> // temporary
+#include <random> // temporary; TODO: remove
 #include <string>
 
 #include <FL/Fl.H>
@@ -50,11 +50,10 @@ class setpoint_input_widget : public Fl_Input {
 	int16_t LastValidValue{0};
 	std::string LastValidText;
 	bool IsFocused{false};
+	bool IsBeingEdited{false};
 
 	static bool isValidNumber(const char *Text, double &OutValue);
 	static void inputChangeCallback(Fl_Widget *Widget, void *Data);
-	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
-	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
 
   public:
 	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
@@ -62,6 +61,9 @@ class setpoint_input_widget : public Fl_Input {
 	int handle(int Event) override;
 	bool isFocused() const { return IsFocused; }
 	static void restorePreviousValue(Fl_Widget *Widget, void *Data);
+	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
+	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
+	bool isBeingEdited() const { return IsBeingEdited; }
 
 	friend class setpoint_adjustment_group;
 };
@@ -122,23 +124,8 @@ class power_contactor_group : public Fl_Group {
 
 /// Setpoint adjustment widget group: displays setpoint value and provides adjustment buttons
 class setpoint_adjustment_group : public Fl_Group {
-  public:
-	/// Constructor for setpoint adjustment group
-	/// @param X X position
-	/// @param Y Y position
-	/// @param W Width (should span entire main window width)
-	/// @param H Height
-	/// @param SetpointNumber 1 or 2 to identify which setpoint to control
-	setpoint_adjustment_group(int X, int Y, int W, int H, uint8_t SetpointNumber);
-	void setTitle(const char *Title);
-
-	[[nodiscard]] uint8_t getSetpointNumber() const { return SetpointNumber; }
-	void activateButtons();
-	void deactivateButtons();
-	bool areFocusedInputWidgets() const;
-
   private:
-	uint8_t SetpointNumber;
+	uint8_t SetpointNumber; // 1 or 2 to identify which setpoint to control
 
 	Fl_Box *SeparatorPtr;
 	Fl_Box *TitlePtr;
@@ -162,8 +149,21 @@ class setpoint_adjustment_group : public Fl_Group {
 
 	void updateReceivedSetpoint();
 
+  public:
+	setpoint_adjustment_group(int X, int Y, int W, int H, uint8_t SetpointNumber);
+	void setTitle(const char *Title);
+
+	[[nodiscard]] uint8_t getSetpointNumber() const { return SetpointNumber; }
+	void activateButtons();
+	void deactivateButtons();
+	bool areFocusedInputWidgets() const;
+	bool isSetpointBeingEdited() const { return InputWidgetPtr->isBeingEdited(); }
+
 	friend void refreshGui(void *Data);
 	friend void refreshGuiNormal();
+
+	friend void acceptButtonCallback(Fl_Widget *Widget, void *Data);
+	friend void cancelButtonCallback(Fl_Widget *Widget, void *Data);
 };
 
 class status_bar_group_on_error : public Fl_Group {
@@ -242,8 +242,8 @@ void refreshGuiOnCriticalError();
 void refreshGuiOnCommunicationError();
 static void trimToLimits(int16_t &Value);
 static void exportNewSetpoint(uint8_t SetpointIndex, int16_t Growth);
-static void acceptButtonCallback(Fl_Widget *Widget, void *Data);
-static void cancelButtonCallback(Fl_Widget *Widget, void *Data);
+void acceptButtonCallback(Fl_Widget *Widget, void *Data);
+void cancelButtonCallback(Fl_Widget *Widget, void *Data);
 static void buttonPlusOneCallback(Fl_Widget *Widget, void *Data);
 static void buttonPlusTenthCallback(Fl_Widget *Widget, void *Data);
 static void buttonMinusTenthCallback(Fl_Widget *Widget, void *Data);
@@ -283,6 +283,8 @@ void setpoint_input_widget::inputChangeCallback(Fl_Widget *Widget, void *Data) {
 	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
 	(void)Data;
 
+	pThis->IsBeingEdited = true;
+
 	double Value;
 	bool IsValid = isValidNumber(pThis->value(), Value);
 
@@ -301,6 +303,7 @@ void setpoint_input_widget::restorePreviousValue(Fl_Widget *Widget, void *Data) 
 
 	pThis->value(pThis->LastValidText.c_str());
 	pThis->color(VALID_INPUT_COLOR);
+	pThis->IsBeingEdited = false;
 }
 
 void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
@@ -338,6 +341,8 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 	pThis->value(pThis->LastValidText.c_str());
 	pThis->color(VALID_INPUT_COLOR);
 	pThis->redraw();
+
+	pThis->IsBeingEdited = false;
 }
 
 void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
@@ -361,10 +366,9 @@ setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t
 }
 
 int setpoint_input_widget::handle(int Event) {
+	int EventKey = Fl::event_key();
 
-	int SetpointNumber = static_cast<int>(this->SetpointNumber);
-
-#if 1 // Debugging info for event handling
+#if 0 // show info for event handling
 	const char *EventNamesPtr[] = {"FL_NO_EVENT",  "FL_PUSH",     "FL_RELEASE",   "FL_ENTER",          "FL_LEAVE",
 	                               "FL_DRAG",      "FL_FOCUS",    "FL_UNFOCUS",   "FL_KEYDOWN",        "FL_KEYUP",
 	                               "FL_CLOSE",     "FL_MOVE",     "FL_SHORTCUT",  "FL_DEACTIVATE",     "FL_ACTIVATE",
@@ -373,13 +377,13 @@ int setpoint_input_widget::handle(int Event) {
 	int EventNamesCount = sizeof(EventNamesPtr) / sizeof(EventNamesPtr[0]);
 	int EventNameIndex = (Event < EventNamesCount) ? Event : EventNamesCount - 1;
 
-	int EventKey = Fl::event_key();
-
 	bool ShowDebuggingInfo = true;
 	if ((FL_NO_EVENT == Event) || (FL_MOVE == Event) || (FL_LEAVE == Event) || (FL_DRAG == Event) || (FL_KEYUP == Event) ||
 	    ((FL_ENTER == Event) && (0 == EventKey)) || ((FL_ENTER == Event) && (0 == EventKey))) {
 		ShowDebuggingInfo = false;
 	}
+
+	int SetpointNumber = static_cast<int>(this->SetpointNumber);
 
 	if (ShowDebuggingInfo) {
 		std::cout << "Input " << SetpointNumber << " event: " << EventNamesPtr[EventNameIndex] << "  key: " << std::hex
@@ -728,11 +732,15 @@ void setpoint_adjustment_group::updateReceivedSetpoint() {
 void acceptButtonCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
 	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+
+	pThis->InputWidgetPtr->inputEnterCallback(pThis->InputWidgetPtr, nullptr);
 }
 
 void cancelButtonCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
 	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+
+	pThis->InputWidgetPtr->restorePreviousValue(pThis->InputWidgetPtr, nullptr);
 }
 
 static void trimToLimits(int16_t &Value) {
@@ -1077,6 +1085,9 @@ void refreshGuiNormal() {
 	else {
 		SetpointGroup1Ptr->AcceptButtonPtr->hide();
 		SetpointGroup1Ptr->CancelButtonPtr->hide();
+		if (SetpointGroup1Ptr->isSetpointBeingEdited()) {
+			SetpointGroup1Ptr->InputWidgetPtr->restorePreviousValue(SetpointGroup1Ptr->InputWidgetPtr, nullptr);
+		}
 	}
 	if (IsSetpoint2Focused) {
 		SetpointGroup2Ptr->AcceptButtonPtr->show();
@@ -1085,6 +1096,9 @@ void refreshGuiNormal() {
 	else {
 		SetpointGroup2Ptr->AcceptButtonPtr->hide();
 		SetpointGroup2Ptr->CancelButtonPtr->hide();
+		if (SetpointGroup2Ptr->isSetpointBeingEdited()) {
+			SetpointGroup2Ptr->InputWidgetPtr->restorePreviousValue(SetpointGroup2Ptr->InputWidgetPtr, nullptr);
+		}
 	}
 
 #if 1 // Debug setpoint focus changes
@@ -1098,6 +1112,19 @@ void refreshGuiNormal() {
 	PreviousSetpoint1Focus = IsSetpoint1Focused;
 	PreviousSetpoint2Focus = IsSetpoint2Focused;
 #endif // Debug setpoint focus changes
+
+#if 1 // Debug setpoint edit state changes
+	static bool PreviousSetpoint1EditState = false;
+	static bool PreviousSetpoint2EditState = false;
+	if ((PreviousSetpoint1EditState != SetpointGroup1Ptr->isSetpointBeingEdited()) || 
+		(PreviousSetpoint2EditState != SetpointGroup2Ptr->isSetpointBeingEdited())) {
+		std::cout << "Setpoints being edited: " << (SetpointGroup1Ptr->isSetpointBeingEdited()? '+' : '-') << ' ';
+		std::cout << (SetpointGroup2Ptr->isSetpointBeingEdited()? '+' : '-') << '\n';
+	}
+	PreviousSetpoint1EditState = SetpointGroup1Ptr->isSetpointBeingEdited();
+	PreviousSetpoint2EditState = SetpointGroup2Ptr->isSetpointBeingEdited();
+#endif
+
 }
 
 void refreshGuiOnCriticalError() {
