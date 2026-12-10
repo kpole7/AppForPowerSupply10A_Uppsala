@@ -57,12 +57,12 @@ class setpoint_input_widget : public Fl_Input {
   public:
 	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
 	int handle(int Event) override;
-	bool isFocused() const { return IsFocused; }
+	[[nodiscard]] bool isFocused() const { return IsFocused; }
 	static void restorePreviousValue(Fl_Widget *Widget, void *Data);
 	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
 	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
-	bool isBeingEdited() const;
-	int16_t getLastValidValue() const { return LastValidValue; }
+	[[nodiscard]] bool isBeingEdited() const;
+	[[nodiscard]] int16_t getLastValidValue() const { return LastValidValue; }
 	void setNewValue(int16_t Value);
 	void clearFocused() { IsFocused = false; }
 
@@ -76,7 +76,7 @@ class focus_tracking_button : public Fl_Button {
   public:
 	focus_tracking_button(int X, int Y, int W, int H, const char *Label = nullptr) : Fl_Button(X, Y, W, H, Label) {}
 	int handle(int Event) override;
-	bool isFocused() const { return IsFocused; }
+	[[nodiscard]] bool isFocused() const { return IsFocused; }
 };
 
 enum class indicator_light_state : uint8_t { OFF = 0, DIM = 1, ON = 2, UNDEFINED = 3 };
@@ -158,8 +158,8 @@ class single_channel_group : public Fl_Group {
 	[[nodiscard]] uint8_t getSetpointNumber() const { return SetpointNumber; }
 	void activateButtons();
 	void deactivateButtons();
-	bool areFocusedInputWidgets() const;
-	bool isSetpointBeingEdited() const { return InputWidgetPtr->isBeingEdited(); }
+	[[nodiscard]] bool areFocusedInputWidgets() const;
+	[[nodiscard]] bool isSetpointBeingEdited() const { return InputWidgetPtr->isBeingEdited(); }
 	[[nodiscard]] int16_t getValidSetpoint() const { return InputWidgetPtr->getLastValidValue(); }
 	void setValidSetpoint(int16_t Value) { InputWidgetPtr->setNewValue(Value); }
 	void clearFocusFlag() { InputWidgetPtr->clearFocused(); }
@@ -350,12 +350,7 @@ void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
 	restorePreviousValue(pThis, nullptr);
 }
 
-bool setpoint_input_widget::isBeingEdited() const {
-	if (value() != LastValidText) {
-		return true;
-	}
-	return false;
-}
+bool setpoint_input_widget::isBeingEdited() const { return value() != LastValidText; }
 
 void setpoint_input_widget::setNewValue(int16_t Value) {
 	assert(Value >= ABSOLUTE_MINIMUM_SETTING);
@@ -743,14 +738,14 @@ void acceptButtonCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
 	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
-	pThis->InputWidgetPtr->inputEnterCallback(pThis->InputWidgetPtr, nullptr);
+	setpoint_input_widget::inputEnterCallback(pThis->InputWidgetPtr, nullptr);
 }
 
 void cancelButtonCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
 	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
-	pThis->InputWidgetPtr->restorePreviousValue(pThis->InputWidgetPtr, nullptr);
+	setpoint_input_widget::restorePreviousValue(pThis->InputWidgetPtr, nullptr);
 }
 
 static void trimToLimits(int16_t &Value) {
@@ -1057,7 +1052,7 @@ void refreshGuiNormal() {
 		SetpointGroup1Ptr->AcceptButtonPtr->hide();
 		SetpointGroup1Ptr->CancelButtonPtr->hide();
 		if (SetpointGroup1Ptr->isSetpointBeingEdited()) {
-			SetpointGroup1Ptr->InputWidgetPtr->restorePreviousValue(SetpointGroup1Ptr->InputWidgetPtr, nullptr);
+			setpoint_input_widget::restorePreviousValue(SetpointGroup1Ptr->InputWidgetPtr, nullptr);
 		}
 	}
 	bool IsSetpoint2Focused = SetpointGroup2Ptr->areFocusedInputWidgets();
@@ -1076,7 +1071,7 @@ void refreshGuiNormal() {
 		SetpointGroup2Ptr->AcceptButtonPtr->hide();
 		SetpointGroup2Ptr->CancelButtonPtr->hide();
 		if (SetpointGroup2Ptr->isSetpointBeingEdited()) {
-			SetpointGroup2Ptr->InputWidgetPtr->restorePreviousValue(SetpointGroup2Ptr->InputWidgetPtr, nullptr);
+			setpoint_input_widget::restorePreviousValue(SetpointGroup2Ptr->InputWidgetPtr, nullptr);
 		}
 	}
 
