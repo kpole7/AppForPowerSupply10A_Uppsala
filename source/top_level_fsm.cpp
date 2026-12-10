@@ -12,9 +12,9 @@
 #include "peripheral_thread.h"
 
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
-#include <cmath>
 
 //=================================================================================================
 // Preprocessor directives
@@ -308,7 +308,7 @@ void topLevelFsmTick(bool TerminationSignal) {
 	int16_t Sample2;
 	Sample1 = ReceivedSetpoint1.load(std::memory_order_acquire);
 	Sample2 = ReceivedSetpoint2.load(std::memory_order_acquire);
-#if 1 // temporary; TODO: measurement value display
+#if 0 // temporary; TODO: measurement value display
 	double RandomNumber;
 	RandomNumber = (drand48() - 0.5) + (drand48() - 0.5) + (drand48() - 0.5);
 	static double FiteredValue1 = 0.0;

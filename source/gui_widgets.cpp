@@ -939,12 +939,11 @@ void initializeGraphicWidgets() {
 #endif
 	PowerContactorGroupPtr = new power_contactor_group(0, MAIN_MENU_HEIGHT, MAIN_WINDOW_WIDTH, FirstHeight);
 
-	SetpointGroup1Ptr =
-	    new single_channel_group(0, MAIN_MENU_HEIGHT + FirstHeight, MAIN_WINDOW_WIDTH, SecondHeight, 1);
+	SetpointGroup1Ptr = new single_channel_group(0, MAIN_MENU_HEIGHT + FirstHeight, MAIN_WINDOW_WIDTH, SecondHeight, 1);
 	SetpointGroup1Ptr->setTitle("Prąd w kwadrupolu górnym");
 
-	SetpointGroup2Ptr = new single_channel_group(0, MAIN_MENU_HEIGHT + FirstHeight + SecondHeight,
-	                                                  MAIN_WINDOW_WIDTH, SecondHeight, 2);
+	SetpointGroup2Ptr =
+	    new single_channel_group(0, MAIN_MENU_HEIGHT + FirstHeight + SecondHeight, MAIN_WINDOW_WIDTH, SecondHeight, 2);
 	SetpointGroup2Ptr->setTitle("Prąd w kwadrupolu dolnym");
 
 	StatusBarCommunicationErrorPtr = new status_bar_group_on_error(0, MAIN_MENU_HEIGHT + FirstHeight + 2 * SecondHeight,
@@ -1101,7 +1100,7 @@ void refreshGuiNormal() {
 	SetpointGroup2Ptr->redraw();
 	StatusBarNormalPtr->redraw();
 
-#if 1 // Debug setpoint focus changes
+#if 0  // Debug setpoint focus changes
 	static bool PreviousSetpoint1Focus = false;
 	static bool PreviousSetpoint2Focus = false;
 	if ((PreviousSetpoint1Focus != IsSetpoint1Focused) || (PreviousSetpoint2Focus != IsSetpoint2Focused)) {
@@ -1113,7 +1112,7 @@ void refreshGuiNormal() {
 	PreviousSetpoint2Focus = IsSetpoint2Focused;
 #endif // Debug setpoint focus changes
 
-#if 1 // Debug setpoint edit state changes
+#if 0 // Debug setpoint edit state changes
 	static bool PreviousSetpoint1EditState = false;
 	static bool PreviousSetpoint2EditState = false;
 	if ((PreviousSetpoint1EditState != SetpointGroup1Ptr->isSetpointBeingEdited()) ||
