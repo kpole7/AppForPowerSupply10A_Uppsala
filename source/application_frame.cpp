@@ -107,7 +107,8 @@ int main(int argc, char **argv) {
 
 	int indexOfMenuItemStatusNormal =
 	    MenuWidgetPtr->add("Narzędzia/Status/Normalny", 0, callbackForMenuItemStatus, (void *)nullptr, FL_MENU_RADIO);
-	MenuWidgetPtr->add("Narzędzia/Status/Serwisowy", 0, callbackForMenuItemStatus, (void *)1, FL_MENU_RADIO);
+	MenuWidgetPtr->add("Narzędzia/Status/Szczegółowy", 0, callbackForMenuItemStatus, (void *)1, FL_MENU_RADIO);
+	MenuWidgetPtr->add("Narzędzia/Status/Serwisowy", 0, callbackForMenuItemStatus, (void *)2, FL_MENU_RADIO);
 	MenuWidgetPtr->add("Pomoc/Instrukcja użytkowania", 0, callbackForMenuItemHelp);
 
 	Fl_Menu_Item *MenuItems = const_cast<Fl_Menu_Item *>(MenuWidgetPtr->menu());

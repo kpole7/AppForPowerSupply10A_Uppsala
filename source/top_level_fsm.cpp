@@ -14,6 +14,8 @@
 #include <cassert>
 #include <cstdint>
 #include <iostream>
+#include <cmath>
+
 //=================================================================================================
 // Preprocessor directives
 //=================================================================================================
@@ -300,6 +302,26 @@ void topLevelFsmTick(bool TerminationSignal) {
 	default:
 		break;
 	}
+
+	// temporary measurement value simulation
+	int16_t Sample1;
+	int16_t Sample2;
+	Sample1 = ReceivedSetpoint1.load(std::memory_order_acquire);
+	Sample2 = ReceivedSetpoint2.load(std::memory_order_acquire);
+#if 1 // temporary; TODO: measurement value display
+	double RandomNumber;
+	RandomNumber = (drand48() - 0.5) + (drand48() - 0.5) + (drand48() - 0.5);
+	static double FiteredValue1 = 0.0;
+	FiteredValue1 = 0.99999 * FiteredValue1 + 0.07 * RandomNumber;
+	Sample1 += (int16_t)std::round(FiteredValue1);
+
+	RandomNumber = (drand48() - 0.5) + (drand48() - 0.5) + (drand48() - 0.5);
+	static double FiteredValue2 = 0.0;
+	FiteredValue2 = 0.99999 * FiteredValue2 + 0.07 * RandomNumber;
+	Sample2 += (int16_t)std::round(FiteredValue2);
+#endif
+	MeasuredSample1.store(Sample1, std::memory_order_release);
+	MeasuredSample2.store(Sample2, std::memory_order_release);
 
 #if 0 // show top-level FSM state changes for debugging purposes
 	printTopLevelChanges(static_cast<uint8_t>(PreviousTopLevelFsmState), static_cast<uint8_t>(TopLevelFsmState));

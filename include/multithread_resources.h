@@ -70,6 +70,14 @@ extern std::atomic<int16_t> ReceivedSetpoint1;
 /// @details This variable is to be displayed in the FLTK thread and updated from the peripheral thread.
 extern std::atomic<int16_t> ReceivedSetpoint2;
 
+/// @brief This variable stores the measured PSU output current 1 received from the peripheral thread.
+/// @details This variable is to be displayed in the FLTK thread and updated from the peripheral thread.
+extern std::atomic<int16_t> MeasuredSample1;
+
+/// @brief This variable stores the measured PSU output current 2 received from the peripheral thread.
+/// @details This variable is to be displayed in the FLTK thread and updated from the peripheral thread.
+extern std::atomic<int16_t> MeasuredSample2;
+
 /// @brief This variable stores the version string received from the peripheral thread.
 /// @details This variable is to be displayed in the FLTK thread and updated from the peripheral thread.
 extern char ReceivedVersionString[40];

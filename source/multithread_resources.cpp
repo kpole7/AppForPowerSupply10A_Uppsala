@@ -25,6 +25,9 @@ std::atomic<uint8_t> ReceivedTotalCommunicationQuality{100};
 std::atomic<int16_t> ReceivedSetpoint1{0};
 std::atomic<int16_t> ReceivedSetpoint2{0};
 
+std::atomic<int16_t> MeasuredSample1{0};
+std::atomic<int16_t> MeasuredSample2{0};
+
 char ReceivedVersionString[40];
 std::atomic<bool> IsFreshReceivedVersionString{false};
 

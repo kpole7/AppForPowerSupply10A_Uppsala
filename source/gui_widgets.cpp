@@ -50,25 +50,23 @@ class setpoint_input_widget : public Fl_Input {
 	int16_t LastValidValue{0};
 	std::string LastValidText;
 	bool IsFocused{false};
-	bool IsBeingEdited{false};
 
 	static bool isValidNumber(const char *Text, double &OutValue);
 	static void inputChangeCallback(Fl_Widget *Widget, void *Data);
 
   public:
 	setpoint_input_widget(int X, int Y, int W, int H, uint8_t SetpointNum);
-	void updateReceivedSetpoint();
 	int handle(int Event) override;
 	bool isFocused() const { return IsFocused; }
 	static void restorePreviousValue(Fl_Widget *Widget, void *Data);
 	static void inputEnterCallback(Fl_Widget *Widget, void *Data);
 	static void inputEscapeCallback(Fl_Widget *Widget, void *Data);
-	bool isBeingEdited() const { return IsBeingEdited; }
+	bool isBeingEdited() const;
 	int16_t getLastValidValue() const { return LastValidValue; }
 	void setNewValue(int16_t Value);
 	void clearFocused() { IsFocused = false; }
 
-	friend class setpoint_adjustment_group;
+	friend class single_channel_group;
 };
 
 class focus_tracking_button : public Fl_Button {
@@ -126,7 +124,7 @@ class power_contactor_group : public Fl_Group {
 };
 
 /// Setpoint adjustment widget group: displays setpoint value and provides adjustment buttons
-class setpoint_adjustment_group : public Fl_Group {
+class single_channel_group : public Fl_Group {
   private:
 	uint8_t SetpointNumber; // 1 or 2 to identify which setpoint to control
 
@@ -150,10 +148,11 @@ class setpoint_adjustment_group : public Fl_Group {
 
 	Fl_Box *ServiceSetpointInfoPtr;
 
+	void updateMeasurementDisplay();
 	void updateReceivedSetpoint();
 
   public:
-	setpoint_adjustment_group(int X, int Y, int W, int H, uint8_t SetpointNumber);
+	single_channel_group(int X, int Y, int W, int H, uint8_t SetpointNumber);
 	void setTitle(const char *Title);
 
 	[[nodiscard]] uint8_t getSetpointNumber() const { return SetpointNumber; }
@@ -163,6 +162,7 @@ class setpoint_adjustment_group : public Fl_Group {
 	bool isSetpointBeingEdited() const { return InputWidgetPtr->isBeingEdited(); }
 	[[nodiscard]] int16_t getValidSetpoint() const { return InputWidgetPtr->getLastValidValue(); }
 	void setValidSetpoint(int16_t Value) { InputWidgetPtr->setNewValue(Value); }
+	void clearFocusFlag() { InputWidgetPtr->clearFocused(); }
 
 	friend void refreshGui(void *Data);
 	friend void refreshGuiNormal();
@@ -230,8 +230,8 @@ static const char *InitializationFailureTextsPtr[] = {"No failure",
 static Fl_Box *FailureMessagePtr;
 
 static power_contactor_group *PowerContactorGroupPtr;
-static setpoint_adjustment_group *SetpointGroup1Ptr;
-static setpoint_adjustment_group *SetpointGroup2Ptr;
+static single_channel_group *SetpointGroup1Ptr;
+static single_channel_group *SetpointGroup2Ptr;
 static status_bar_group_on_error *StatusBarCommunicationErrorPtr;
 static status_bar_group_normal *StatusBarNormalPtr;
 
@@ -288,8 +288,6 @@ void setpoint_input_widget::inputChangeCallback(Fl_Widget *Widget, void *Data) {
 	setpoint_input_widget *pThis = static_cast<setpoint_input_widget *>(Widget);
 	(void)Data;
 
-	pThis->IsBeingEdited = true;
-
 	double Value;
 	bool IsValid = isValidNumber(pThis->value(), Value);
 
@@ -308,7 +306,6 @@ void setpoint_input_widget::restorePreviousValue(Fl_Widget *Widget, void *Data) 
 
 	pThis->value(pThis->LastValidText.c_str());
 	pThis->color(VALID_INPUT_COLOR);
-	pThis->IsBeingEdited = false;
 }
 
 void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
@@ -344,8 +341,6 @@ void setpoint_input_widget::inputEnterCallback(Fl_Widget *Widget, void *Data) {
 	pThis->value(pThis->LastValidText.c_str());
 	pThis->color(VALID_INPUT_COLOR);
 	pThis->redraw();
-
-	pThis->IsBeingEdited = false;
 }
 
 void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
@@ -353,6 +348,13 @@ void setpoint_input_widget::inputEscapeCallback(Fl_Widget *Widget, void *Data) {
 	(void)Data;
 
 	restorePreviousValue(pThis, nullptr);
+}
+
+bool setpoint_input_widget::isBeingEdited() const {
+	if (value() != LastValidText) {
+		return true;
+	}
+	return false;
 }
 
 void setpoint_input_widget::setNewValue(int16_t Value) {
@@ -377,7 +379,7 @@ setpoint_input_widget::setpoint_input_widget(int X, int Y, int W, int H, uint8_t
 	when(FL_WHEN_CHANGED | FL_WHEN_ENTER_KEY);
 	callback(inputChangeCallback);
 
-	updateReceivedSetpoint();
+	value(LastValidText.c_str());
 }
 
 int setpoint_input_widget::handle(int Event) {
@@ -432,26 +434,6 @@ int setpoint_input_widget::handle(int Event) {
 	}
 
 	return Fl_Input::handle(Event);
-}
-
-void setpoint_input_widget::updateReceivedSetpoint() {
-	static char Buffer[16];
-
-	int16_t CurrentValue;
-	if (SetpointNumber == 1) {
-		CurrentValue = atomic_load_explicit(&ReceivedSetpoint1, std::memory_order_acquire);
-	}
-	else {
-		CurrentValue = atomic_load_explicit(&ReceivedSetpoint2, std::memory_order_acquire);
-	}
-
-	LastValidValue = CurrentValue;
-	double DisplayValue = static_cast<double>(CurrentValue) / 100.0;
-	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue);
-	LastValidText = Buffer;
-	value(Buffer);
-	color(VALID_INPUT_COLOR);
-	redraw();
 }
 
 int focus_tracking_button::handle(int Event) {
@@ -566,10 +548,10 @@ static void powerButtonCallback(Fl_Widget *Widget, void *Data) {
 }
 
 //.................................................................................................
-// setpoint_adjustment_group implementation
+// single_channel_group implementation
 //.................................................................................................
 
-setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H, uint8_t SetpointNumber)
+single_channel_group::single_channel_group(int X, int Y, int W, int H, uint8_t SetpointNumber)
     : Fl_Group(X, Y, W, H), SetpointNumber(SetpointNumber) {
 	const int ValueDisplayWidth = 90;
 	const int AmpereLabelWidth = 25;
@@ -680,22 +662,21 @@ setpoint_adjustment_group::setpoint_adjustment_group(int X, int Y, int W, int H,
 	Button_Minus1Ptr->labelsize(12);
 	Button_Minus1Ptr->callback(buttonMinusOneCallback, this);
 
-	ServiceSetpointInfoPtr = new Fl_Box(X + 210, Y + 95, 75, 34, "");
+	ServiceSetpointInfoPtr = new Fl_Box(X + 220, Y + 100, 75, 34, "");
 	ServiceSetpointInfoPtr->box(FL_NO_BOX);
 #if 0 // show setpoint border
 	ServiceSetpointInfoPtr->box(FL_FLAT_BOX);
 #endif
 	ServiceSetpointInfoPtr->labelfont(FL_COURIER);
-	ServiceSetpointInfoPtr->labelsize(9);
+	ServiceSetpointInfoPtr->labelsize(12);
 	ServiceSetpointInfoPtr->labelcolor(FL_BLACK);
 	ServiceSetpointInfoPtr->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 	ServiceSetpointInfoPtr->hide();
 
 	end();
-	updateReceivedSetpoint();
 }
 
-void setpoint_adjustment_group::activateButtons() {
+void single_channel_group::activateButtons() {
 	Button_Plus1Ptr->activate();
 	Button_Plus01Ptr->activate();
 	Button_Minus01Ptr->activate();
@@ -703,7 +684,7 @@ void setpoint_adjustment_group::activateButtons() {
 	InputWidgetPtr->activate();
 }
 
-void setpoint_adjustment_group::deactivateButtons() {
+void single_channel_group::deactivateButtons() {
 	Button_Plus1Ptr->deactivate();
 	Button_Plus01Ptr->deactivate();
 	Button_Minus01Ptr->deactivate();
@@ -712,16 +693,32 @@ void setpoint_adjustment_group::deactivateButtons() {
 	InputWidgetPtr->clearFocused();
 }
 
-bool setpoint_adjustment_group::areFocusedInputWidgets() const {
+bool single_channel_group::areFocusedInputWidgets() const {
 	return InputWidgetPtr->isFocused() || AcceptButtonPtr->isFocused() || CancelButtonPtr->isFocused();
 }
 
-void setpoint_adjustment_group::setTitle(const char *Title) {
+void single_channel_group::setTitle(const char *Title) {
 	TitlePtr->label(Title);
 	TitlePtr->redraw();
 }
+void single_channel_group::updateMeasurementDisplay() {
+	char Buffer[100];
 
-void setpoint_adjustment_group::updateReceivedSetpoint() {
+	int16_t CurrentValue;
+	if (SetpointNumber == 1) {
+		CurrentValue = atomic_load_explicit(&MeasuredSample1, std::memory_order_acquire);
+	}
+	else {
+		CurrentValue = atomic_load_explicit(&MeasuredSample2, std::memory_order_acquire);
+	}
+
+	double DisplayValue = static_cast<double>(CurrentValue) / 100.0;
+
+	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue);
+	ValueDisplayPtr->copy_label(Buffer);
+}
+
+void single_channel_group::updateReceivedSetpoint() {
 	char Buffer[100];
 
 	int16_t CurrentValue;
@@ -734,32 +731,24 @@ void setpoint_adjustment_group::updateReceivedSetpoint() {
 
 	double DisplayValue = static_cast<double>(CurrentValue) / 100.0;
 
-	snprintf(Buffer, sizeof(Buffer), "Odczytana\nw. zadana\n%.2f A", DisplayValue);
+	snprintf(Buffer, sizeof(Buffer), "Odczytana\nw. zadana\n%6.2f A", DisplayValue);
 	ServiceSetpointInfoPtr->copy_label(Buffer);
 	ServiceSetpointInfoPtr->redraw();
 
-#if 0 // temporary; TODO: measurement value display
-	double RandomNumber = ((drand48() - 0.5) + (drand48() - 0.5) + (drand48() - 0.5)) * 50000;
-	static double FiteredValue[2] = {0.0, 0.0};
-	FiteredValue[SetpointNumber - 1] = 0.9999999 * FiteredValue[SetpointNumber - 1] + 0.0000001 * RandomNumber;
-	DisplayValue += FiteredValue[SetpointNumber - 1];
-#endif
-
 	snprintf(Buffer, sizeof(Buffer), "%.2f", DisplayValue);
 	ValueDisplayPtr->copy_label(Buffer);
-	ValueDisplayPtr->redraw();
 }
 
 void acceptButtonCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
-	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
 	pThis->InputWidgetPtr->inputEnterCallback(pThis->InputWidgetPtr, nullptr);
 }
 
 void cancelButtonCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
-	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
 	pThis->InputWidgetPtr->restorePreviousValue(pThis->InputWidgetPtr, nullptr);
 }
@@ -797,28 +786,28 @@ void exportNewSetpoint(uint8_t SetpointIndex, int16_t Growth) {
 
 void buttonPlusOneCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
-	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
 	exportNewSetpoint(pThis->getSetpointNumber(), 100);
 }
 
 void buttonPlusTenthCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
-	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
 	exportNewSetpoint(pThis->getSetpointNumber(), 10);
 }
 
 void buttonMinusTenthCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
-	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
 	exportNewSetpoint(pThis->getSetpointNumber(), -10);
 }
 
 void buttonMinusOneCallback(Fl_Widget *Widget, void *Data) {
 	(void)Widget;
-	setpoint_adjustment_group *pThis = static_cast<setpoint_adjustment_group *>(Data);
+	single_channel_group *pThis = static_cast<single_channel_group *>(Data);
 
 	exportNewSetpoint(pThis->getSetpointNumber(), -100);
 }
@@ -951,10 +940,10 @@ void initializeGraphicWidgets() {
 	PowerContactorGroupPtr = new power_contactor_group(0, MAIN_MENU_HEIGHT, MAIN_WINDOW_WIDTH, FirstHeight);
 
 	SetpointGroup1Ptr =
-	    new setpoint_adjustment_group(0, MAIN_MENU_HEIGHT + FirstHeight, MAIN_WINDOW_WIDTH, SecondHeight, 1);
+	    new single_channel_group(0, MAIN_MENU_HEIGHT + FirstHeight, MAIN_WINDOW_WIDTH, SecondHeight, 1);
 	SetpointGroup1Ptr->setTitle("Prąd w kwadrupolu górnym");
 
-	SetpointGroup2Ptr = new setpoint_adjustment_group(0, MAIN_MENU_HEIGHT + FirstHeight + SecondHeight,
+	SetpointGroup2Ptr = new single_channel_group(0, MAIN_MENU_HEIGHT + FirstHeight + SecondHeight,
 	                                                  MAIN_WINDOW_WIDTH, SecondHeight, 2);
 	SetpointGroup2Ptr->setTitle("Prąd w kwadrupolu dolnym");
 
@@ -1053,30 +1042,17 @@ void refreshGuiNormal() {
 	}
 	PowerContactorGroupPtr->setIndicatorState(IndicatorCurrentState);
 
-	// Update setpoint displays
-	SetpointGroup1Ptr->updateReceivedSetpoint();
-	SetpointGroup2Ptr->updateReceivedSetpoint();
-
-	PowerContactorGroupPtr->redraw();
-	SetpointGroup1Ptr->redraw();
-	SetpointGroup2Ptr->redraw();
-	StatusBarNormalPtr->redraw();
-
-	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
-		SetpointGroup1Ptr->ServiceSetpointInfoPtr->show();
-		SetpointGroup2Ptr->ServiceSetpointInfoPtr->show();
-	}
-	else {
-		SetpointGroup1Ptr->ServiceSetpointInfoPtr->hide();
-		SetpointGroup2Ptr->ServiceSetpointInfoPtr->hide();
-	}
-
 	bool IsSetpoint1Focused = SetpointGroup1Ptr->areFocusedInputWidgets();
-	bool IsSetpoint2Focused = SetpointGroup2Ptr->areFocusedInputWidgets();
-
 	if (IsSetpoint1Focused) {
-		SetpointGroup1Ptr->AcceptButtonPtr->show();
-		SetpointGroup1Ptr->CancelButtonPtr->show();
+		bool IsSetpoint1BeingEdited = SetpointGroup1Ptr->isSetpointBeingEdited();
+		if (IsSetpoint1BeingEdited) {
+			SetpointGroup1Ptr->AcceptButtonPtr->show();
+			SetpointGroup1Ptr->CancelButtonPtr->show();
+		}
+		else {
+			SetpointGroup1Ptr->AcceptButtonPtr->hide();
+			SetpointGroup1Ptr->CancelButtonPtr->hide();
+		}
 	}
 	else {
 		SetpointGroup1Ptr->AcceptButtonPtr->hide();
@@ -1085,9 +1061,17 @@ void refreshGuiNormal() {
 			SetpointGroup1Ptr->InputWidgetPtr->restorePreviousValue(SetpointGroup1Ptr->InputWidgetPtr, nullptr);
 		}
 	}
+	bool IsSetpoint2Focused = SetpointGroup2Ptr->areFocusedInputWidgets();
 	if (IsSetpoint2Focused) {
-		SetpointGroup2Ptr->AcceptButtonPtr->show();
-		SetpointGroup2Ptr->CancelButtonPtr->show();
+		bool IsSetpoint2BeingEdited = SetpointGroup2Ptr->isSetpointBeingEdited();
+		if (IsSetpoint2BeingEdited) {
+			SetpointGroup2Ptr->AcceptButtonPtr->show();
+			SetpointGroup2Ptr->CancelButtonPtr->show();
+		}
+		else {
+			SetpointGroup2Ptr->AcceptButtonPtr->hide();
+			SetpointGroup2Ptr->CancelButtonPtr->hide();
+		}
 	}
 	else {
 		SetpointGroup2Ptr->AcceptButtonPtr->hide();
@@ -1096,6 +1080,26 @@ void refreshGuiNormal() {
 			SetpointGroup2Ptr->InputWidgetPtr->restorePreviousValue(SetpointGroup2Ptr->InputWidgetPtr, nullptr);
 		}
 	}
+
+	SetpointGroup1Ptr->updateMeasurementDisplay();
+	SetpointGroup2Ptr->updateMeasurementDisplay();
+
+	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
+		SetpointGroup1Ptr->updateReceivedSetpoint();
+		SetpointGroup2Ptr->updateReceivedSetpoint();
+
+		SetpointGroup1Ptr->ServiceSetpointInfoPtr->show();
+		SetpointGroup2Ptr->ServiceSetpointInfoPtr->show();
+	}
+	else {
+		SetpointGroup1Ptr->ServiceSetpointInfoPtr->hide();
+		SetpointGroup2Ptr->ServiceSetpointInfoPtr->hide();
+	}
+
+	PowerContactorGroupPtr->redraw();
+	SetpointGroup1Ptr->redraw();
+	SetpointGroup2Ptr->redraw();
+	StatusBarNormalPtr->redraw();
 
 #if 1 // Debug setpoint focus changes
 	static bool PreviousSetpoint1Focus = false;
@@ -1190,7 +1194,7 @@ void refreshGui(void *Data) {
 	    atomic_load_explicit(&ReceivedTotalCommunicationQuality, std::memory_order_acquire);
 
 	// refresh ServiceInformationPtr
-	if (0 < StatusLevelForGui.load(std::memory_order_acquire)) {
+	if (1 < StatusLevelForGui.load(std::memory_order_acquire)) {
 		static char LocalVersionString[sizeof(ReceivedVersionString)];
 		static char LocalStatusString[sizeof(ReceivedStatusString)];
 		static bool LocalBuffersInitialized = false;
@@ -1284,9 +1288,16 @@ void refreshGui(void *Data) {
 	}
 
 	// Communication error check
+	static bool PreviousCommunicationErrorState = false;
 	if (CommunicationQualityPercentage < COMMUNICATION_QUALITY_THRESHOLD) {
+		PreviousCommunicationErrorState = true;
 		refreshGuiOnCommunicationError();
 		return;
+	}
+	if (PreviousCommunicationErrorState) {
+		SetpointGroup1Ptr->clearFocusFlag();
+		SetpointGroup2Ptr->clearFocusFlag();
+		PreviousCommunicationErrorState = false;
 	}
 	refreshGuiNormal();
 }
