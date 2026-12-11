@@ -36,6 +36,28 @@
 
 enum class simplified_power_states : uint8_t { OFF = 0, DIM = 1, ON = 2, UNDEFINED = 3 };
 
+class enter_button : public Fl_Button {
+  public:
+	using Fl_Button::Fl_Button;
+
+	int handle(int Event) override {
+		if (Event == FL_KEYDOWN) {
+			int Key = Fl::event_key();
+			if (Key == FL_Enter || Key == FL_KP_Enter) {
+				do_callback();
+				return 1;
+			}
+			if (Key == ' ') {
+				return 1;
+			}
+		}
+		if (Event == FL_KEYUP && Fl::event_key() == ' ') {
+			return 1;
+		}
+		return Fl_Button::handle(Event);
+	}
+};
+
 /// Indicator lamp: a colored circle with a dark gray outline
 class power_indicator : public Fl_Widget {
   private:
@@ -182,7 +204,7 @@ power_contactor_group::power_contactor_group(int X, int Y, int W, int H) : Fl_Gr
 	StateDescriptionPtr->color(FL_GRAY);
 #endif
 
-	ControlButtonPtr = new Fl_Button(X + 180, Y + H / 3 + H / 29, 90, 34, "");
+	ControlButtonPtr = new enter_button(X + 180, Y + H / 3 + H / 29, 90, 34, "");
 	ControlButtonPtr->callback(powerButtonCallback);
 
 	ServiceInformationPtr = new Fl_Box(X + (3 * W) / 4, Y + 2, W / 4, H - 3, "");
