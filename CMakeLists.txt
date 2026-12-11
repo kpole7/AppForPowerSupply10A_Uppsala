@@ -14,6 +14,7 @@ add_executable(AppForPowerSupply10A_Uppsala
   source/application_frame.cpp
   source/debug_tools.cpp
   source/gui_widgets.cpp
+  source/single_channel_psu.cpp
   source/multithread_resources.cpp
   source/peripheral_thread.cpp
   source/usart_master.cpp

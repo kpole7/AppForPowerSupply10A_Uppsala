@@ -20,6 +20,9 @@ static_assert(sizeof(int) == 4, "Expected int to be 4 bytes.");
 #define ABSOLUTE_MINIMUM_SETTING (-1000) // in hundredths of an ampere
 #define ABSOLUTE_MAXIMUM_SETTING 1000    // in hundredths of an ampere
 
+#define SEPARATOR_COLOR 0x2A
+#define COLOR_BACKGROUND 0x35
+
 // TODO review
 // Attention: compare with getErrorDescription()
 enum class initialization_failure_codes : uint8_t {
